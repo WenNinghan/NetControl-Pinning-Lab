@@ -416,8 +416,7 @@ def run_all(output_dir: Path) -> None:
 
 
 def main() -> None:
-    temp_root = Path("D:/AntigravityWork/.tmp") if Path("D:/AntigravityWork/.tmp").exists() else ROOT
-    with TemporaryDirectory(dir=temp_root) as temp:
+    with TemporaryDirectory(dir=ROOT) as temp:
         output = Path(temp)
         run_all(output)
         for folder in ("assets", "results"):

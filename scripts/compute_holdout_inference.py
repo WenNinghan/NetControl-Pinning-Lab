@@ -358,7 +358,7 @@ def _summarize_benchmarks(bench: dict) -> dict:
     }
 
 
-def compute_holdout_inference(results_dir: Path | None = None) -> dict:
+def compute_holdout_inference(results_dir: Path | None = None, write: bool = True) -> dict:
     res_dir = results_dir or (ROOT / "results")
     holdout_path = res_dir / "neural_pinning_holdouts.json"
     bench_path = res_dir / "benchmark_summary.json"
@@ -431,8 +431,9 @@ def compute_holdout_inference(results_dir: Path | None = None) -> dict:
         "benchmark_exact_summaries": _summarize_benchmarks(bench),
     }
 
-    out_path = res_dir / "holdout_paired_inference.json"
-    out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
+    if write:
+        out_path = res_dir / "holdout_paired_inference.json"
+        out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
     return payload
 
 

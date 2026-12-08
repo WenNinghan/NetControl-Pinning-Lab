@@ -36,7 +36,7 @@ def test_archived_holdouts_and_weights_untouched_and_inference_consistent():
     for rec in c80.values():
         assert rec["wilcoxon_p_holm_exact"] < 1e-13
 
-    recomputed = compute_holdout_inference(ROOT / "results")
+    recomputed = compute_holdout_inference(ROOT / "results", write=False)
     assert recomputed["paired_contrasts"] == inf["paired_contrasts"]
 
 
