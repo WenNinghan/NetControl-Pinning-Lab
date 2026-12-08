@@ -25,6 +25,10 @@ dependencies = [
 app = ["streamlit>=1.30.0"]
 dev = ["pytest>=7.4.0"]
 
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["netcontrol*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
