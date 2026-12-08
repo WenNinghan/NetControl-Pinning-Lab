@@ -1,7 +1,7 @@
 {
   "metadata": {
     "source_holdout_file": "results/neural_pinning_holdouts.json",
-    "source_holdout_sha256": "860319f4b213b24a00e9230a804f4c67a791142f08eff4ff9a1d907a4ef7040c",
+    "source_holdout_sha256": "4922f18661ca24c2874fe1167fc2adb9c2f3f66e82e68519d69a08c05ba7876e",
     "source_benchmark_file": "results/benchmark_summary.json",
     "bootstrap_resamples": 10000,
     "bootstrap_seed": 2026,

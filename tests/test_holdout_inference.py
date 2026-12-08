@@ -22,7 +22,7 @@ def test_archived_holdouts_and_weights_untouched_and_inference_consistent():
     assert hashlib.sha256(weights_path.read_bytes()).hexdigest() == holdouts["protocol"]["weights_sha256"]
 
     inf = json.loads(inf_path.read_text(encoding="utf-8"))
-    assert inf["metadata"]["source_holdout_sha256"] == hashlib.sha256(holdout_path.read_bytes()).hexdigest()
+    assert inf["metadata"]["source_holdout_sha256"] == hashlib.sha256(holdout_path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
     c80 = {c["contrast_id"]: c for c in inf["paired_contrasts"]["additional_80"]["total_j"]}
     assert c80["gnn_minus_local_linear"]["win_fraction_a_lower"] == "80/80"

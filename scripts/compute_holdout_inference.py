@@ -390,7 +390,7 @@ def compute_holdout_inference(results_dir: Path | None = None, write: bool = Tru
     payload = {
         "metadata": {
             "source_holdout_file": "results/neural_pinning_holdouts.json",
-            "source_holdout_sha256": hashlib.sha256(holdout_path.read_bytes()).hexdigest(),
+            "source_holdout_sha256": hashlib.sha256(holdout_path.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
             "source_benchmark_file": "results/benchmark_summary.json",
             "bootstrap_resamples": 10000,
             "bootstrap_seed": 2026,
