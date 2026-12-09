@@ -1,12 +1,12 @@
 {
   "metadata": {
     "source_holdout_file": "results/neural_pinning_holdouts.json",
-    "source_holdout_sha256": "4922f18661ca24c2874fe1167fc2adb9c2f3f66e82e68519d69a08c05ba7876e",
+    "source_holdout_sha256": "68eaa2a74fe510760682da577daced4ba063fb14d4845282928eb53fc677d556",
     "source_benchmark_file": "results/benchmark_summary.json",
     "bootstrap_resamples": 10000,
     "bootstrap_seed": 2026,
     "confidence_level": 0.95,
-    "paired_test": "Two-sided Wilcoxon signed-rank test with Holm-Bonferroni step-down adjustment",
+    "paired_test": "Exact two-sided Wilcoxon signed-rank test (with fallback to asymptotic normal if ties/zeros) and full-precision Holm-Bonferroni step-down multiplicity adjustment",
     "available_policies": [
       "uncontrolled",
       "random_proportional",
@@ -14,13 +14,16 @@
       "care",
       "finite_lqr",
       "local_linear",
+      "local_affine",
       "full_linear",
       "self_only",
       "gnn"
     ],
+    "pbh_controllable_pinned": true,
+    "pbh_rank_pinned": 28,
     "gnn_random_actuators_present": false,
-    "actuator_placement_contrast_note": "neural_pinning_holdouts.json evaluates greedy actuators [0,1,2,3,4,6,13,18] vs. random actuators [13,25,20,26,17,11,4,27] under identical bounded proportional feedback ('proportional' vs. 'random_proportional'); all learned neural/linear controllers share the fixed 8 greedy actuators.",
-    "gnn_fraction_of_global_linear_gap_recovered_80": 0.804246
+    "actuator_placement_contrast_note": "neural_pinning_holdouts.json evaluates greedy actuators [0, 1, 2, 3, 4, 5, 6, 13] (covering all 7 structural roots; PBH 28/28) vs. random actuators [13, 25, 20, 26, 17, 11, 4, 27] under identical bounded proportional feedback ('proportional' vs. 'random_proportional'); all learned neural/linear/affine controllers share the fixed 8 greedy actuators.",
+    "gnn_fraction_of_global_linear_gap_recovered_80": 1.018887
   },
   "policy_summaries": {
     "original_10": {
@@ -42,167 +45,217 @@
         "applied_input_energy_mean": 0.0,
         "applied_input_energy_sd": 0.0,
         "sampled_control_energy_mean": 0.0,
-        "terminal_norm_mean": 10.790713324895446
+        "terminal_norm_mean": 10.790713324895446,
+        "min_coordinate": 1.0021430253982544,
+        "negative_trajectories": 0,
+        "settled_count": 0
       },
       "random_proportional": {
         "label": "Random actuators + proportional",
         "n_trials": 10,
-        "total_j_mean": 1734.3274254099028,
-        "total_j_sd": 113.31698073047322,
-        "total_j_median": 1716.297801519375,
+        "total_j_mean": 1734.561117986721,
+        "total_j_sd": 113.32393707901205,
+        "total_j_median": 1716.5444019644115,
         "total_j_p10_p90": [
-          1619.5222324604172,
-          1855.5425349040327
+          1619.7711974506171,
+          1855.7589022089182
         ],
-        "running_j_mean": 918.3303651765436,
+        "running_j_mean": 918.5640577533616,
         "state_cost_plus_terminal_mean": 1729.7359816656935,
-        "state_cost_plus_terminal_sd": 112.94615782988836,
+        "state_cost_plus_terminal_sd": 112.9461578298883,
         "terminal_cost_mean": 815.9970602333594,
         "ise_state_mean": 304.57964047744474,
         "applied_input_energy_mean": 60.31420401284356,
         "applied_input_energy_sd": 6.512039841431272,
         "sampled_control_energy_mean": 57.39304680261809,
-        "terminal_norm_mean": 8.244816326458562
+        "terminal_norm_mean": 8.244816326458562,
+        "min_coordinate": 5.884413440071512e-06,
+        "negative_trajectories": 0,
+        "settled_count": 0
       },
       "proportional": {
         "label": "Greedy actuators + proportional",
         "n_trials": 10,
-        "total_j_mean": 1181.4155126739095,
-        "total_j_sd": 80.25654828198955,
-        "total_j_median": 1181.590586045551,
+        "total_j_mean": 1293.982124754601,
+        "total_j_sd": 86.16288787454616,
+        "total_j_median": 1296.7147915330308,
         "total_j_p10_p90": [
-          1080.3864355068686,
-          1267.808451957891
+          1194.8661032689934,
+          1355.7607377514187
         ],
-        "running_j_mean": 718.1574399789426,
-        "state_cost_plus_terminal_mean": 1178.7310827393137,
-        "state_cost_plus_terminal_sd": 79.86323906005784,
-        "terminal_cost_mean": 463.2580726949668,
-        "ise_state_mean": 238.49100334811564,
-        "applied_input_energy_mean": 36.46864233308712,
-        "applied_input_energy_sd": 6.793604256064288,
-        "sampled_control_energy_mean": 33.55537418244549,
-        "terminal_norm_mean": 6.212124169889021
+        "running_j_mean": 765.0738458846856,
+        "state_cost_plus_terminal_mean": 1291.2313622411716,
+        "state_cost_plus_terminal_sd": 85.84257403483286,
+        "terminal_cost_mean": 528.9082788699153,
+        "ise_state_mean": 254.10769445708542,
+        "applied_input_energy_mean": 34.384531417867535,
+        "applied_input_energy_sd": 7.1532437412529415,
+        "sampled_control_energy_mean": 31.447580508650084,
+        "terminal_norm_mean": 6.637853402123073,
+        "min_coordinate": 5.4506472224602476e-06,
+        "negative_trajectories": 0,
+        "settled_count": 0
       },
       "care": {
         "label": "Steady-state CARE-LQR",
         "n_trials": 10,
-        "total_j_mean": 742.7124281225631,
-        "total_j_sd": 69.68811756904304,
-        "total_j_median": 743.7052059273603,
+        "total_j_mean": 882.5286171515993,
+        "total_j_sd": 79.29936099381273,
+        "total_j_median": 894.0888571731957,
         "total_j_p10_p90": [
-          650.597547711521,
-          808.0308272236034
+          790.4049390632592,
+          943.558025466446
         ],
-        "running_j_mean": 526.0978343221898,
-        "state_cost_plus_terminal_mean": 733.1285399720696,
-        "state_cost_plus_terminal_sd": 68.73447686619477,
-        "terminal_cost_mean": 216.61459380037346,
-        "ise_state_mean": 172.1713153905654,
-        "applied_input_energy_mean": 126.83001195425959,
-        "applied_input_energy_sd": 13.62992076043053,
-        "sampled_control_energy_mean": 119.79860188116788,
-        "terminal_norm_mean": 4.246297241221794
+        "running_j_mean": 587.6939670146048,
+        "state_cost_plus_terminal_mean": 873.1346603407319,
+        "state_cost_plus_terminal_sd": 78.58868313377599,
+        "terminal_cost_mean": 294.8346501369945,
+        "ise_state_mean": 192.76667006791246,
+        "applied_input_energy_mean": 117.42446013584245,
+        "applied_input_energy_sd": 13.255755317584732,
+        "sampled_control_energy_mean": 110.39247525347812,
+        "terminal_norm_mean": 4.954401335798275,
+        "min_coordinate": -1.4657808542251587,
+        "negative_trajectories": 10,
+        "settled_count": 0
       },
       "finite_lqr": {
         "label": "Finite-horizon Riccati LQR",
         "n_trials": 10,
-        "total_j_mean": 704.3036450993701,
-        "total_j_sd": 66.31564839860488,
-        "total_j_median": 703.2515346564143,
+        "total_j_mean": 848.2371878284741,
+        "total_j_sd": 77.31705587520189,
+        "total_j_median": 859.2591855776093,
         "total_j_p10_p90": [
-          619.2626252369885,
-          770.6758782938159
+          762.3926059348862,
+          908.218790948048
         ],
-        "running_j_mean": 525.9270701431362,
-        "state_cost_plus_terminal_mean": 693.1920785167483,
-        "state_cost_plus_terminal_sd": 65.21225900956641,
-        "terminal_cost_mean": 178.37657495623375,
-        "ise_state_mean": 171.60516785350487,
-        "applied_input_energy_mean": 142.03550717026715,
-        "applied_input_energy_sd": 15.161843259748418,
-        "sampled_control_energy_mean": 138.89458228277095,
-        "terminal_norm_mean": 3.8539294705228713
+        "running_j_mean": 584.9022463840535,
+        "state_cost_plus_terminal_mean": 838.0723568183903,
+        "state_cost_plus_terminal_sd": 76.53084759427516,
+        "terminal_cost_mean": 263.3349414444208,
+        "ise_state_mean": 191.57913845798984,
+        "applied_input_energy_mean": 127.06038762604862,
+        "applied_input_energy_sd": 13.931499512110427,
+        "sampled_control_energy_mean": 123.11173445409847,
+        "terminal_norm_mean": 4.6824548248986115,
+        "min_coordinate": -1.510704755783081,
+        "negative_trajectories": 10,
+        "settled_count": 0
       },
       "local_linear": {
-        "label": "Local linear feedback (1-hop)",
+        "label": "Local linear feedback (1-hop, zero bias)",
         "n_trials": 10,
-        "total_j_mean": 655.9540550669651,
-        "total_j_sd": 67.33709949463712,
-        "total_j_median": 653.3612465237995,
+        "total_j_mean": 827.0483814400075,
+        "total_j_sd": 80.98327045062693,
+        "total_j_median": 837.7612221932217,
         "total_j_p10_p90": [
-          573.8925191693302,
-          725.925231587923
+          740.1262903222955,
+          894.4501780170673
         ],
-        "running_j_mean": 506.275604786288,
-        "state_cost_plus_terminal_mean": 641.273707822971,
-        "state_cost_plus_terminal_sd": 66.15965698396762,
-        "terminal_cost_mean": 149.678450280677,
-        "ise_state_mean": 163.86508584743137,
-        "applied_input_energy_mean": 190.5559063855945,
-        "applied_input_energy_sd": 16.52814280677589,
-        "sampled_control_energy_mean": 183.5043405499247,
-        "terminal_norm_mean": 3.529959398079214
+        "running_j_mean": 570.8938189345063,
+        "state_cost_plus_terminal_mean": 814.6967715087056,
+        "state_cost_plus_terminal_sd": 80.2089606744999,
+        "terminal_cost_mean": 256.1545625055013,
+        "ise_state_mean": 186.18073633440144,
+        "applied_input_energy_mean": 154.39512414127302,
+        "applied_input_energy_sd": 15.038009557320184,
+        "sampled_control_energy_mean": 147.405156117801,
+        "terminal_norm_mean": 4.617159298650444,
+        "min_coordinate": -2.5191566944122314,
+        "negative_trajectories": 10,
+        "settled_count": 0
+      },
+      "local_affine": {
+        "label": "Local affine feedback (1-hop, with bias)",
+        "n_trials": 10,
+        "total_j_mean": 804.7627422852371,
+        "total_j_sd": 81.67515215682286,
+        "total_j_median": 816.5853636921452,
+        "total_j_p10_p90": [
+          719.5686399070081,
+          871.8901735990265
+        ],
+        "running_j_mean": 569.0777168342586,
+        "state_cost_plus_terminal_mean": 791.5124480611652,
+        "state_cost_plus_terminal_sd": 80.90468872612405,
+        "terminal_cost_mean": 235.6850254509785,
+        "ise_state_mean": 185.27580753672893,
+        "applied_input_energy_mean": 165.62867780089596,
+        "applied_input_energy_sd": 14.857449855464465,
+        "sampled_control_energy_mean": 158.5771403368785,
+        "terminal_norm_mean": 4.428363576924997,
+        "min_coordinate": -2.6535871028900146,
+        "negative_trajectories": 10,
+        "settled_count": 0
       },
       "full_linear": {
         "label": "Full-state linear feedback",
         "n_trials": 10,
-        "total_j_mean": 630.8629799694138,
-        "total_j_sd": 67.55826079079934,
-        "total_j_median": 624.2500012394568,
+        "total_j_mean": 773.5487141367172,
+        "total_j_sd": 81.84211170331537,
+        "total_j_median": 780.6833850140504,
         "total_j_p10_p90": [
-          554.3256712479985,
-          707.450123382055
+          699.6697837235024,
+          836.1846110758369
         ],
-        "running_j_mean": 517.8838277835625,
-        "state_cost_plus_terminal_mean": 615.3461379237057,
-        "state_cost_plus_terminal_sd": 66.26596580108408,
-        "terminal_cost_mean": 112.97915218585133,
-        "ise_state_mean": 167.45566191261807,
-        "applied_input_energy_mean": 201.0963287817044,
-        "applied_input_energy_sd": 19.414062070601034,
-        "sampled_control_energy_mean": 193.96052557135366,
-        "terminal_norm_mean": 3.0659751897029013
+        "running_j_mean": 581.8163163769018,
+        "state_cost_plus_terminal_mean": 758.3805780212806,
+        "state_cost_plus_terminal_sd": 80.90839128280747,
+        "terminal_cost_mean": 191.73239775981534,
+        "ise_state_mean": 188.88272675382174,
+        "applied_input_energy_mean": 189.60170144295753,
+        "applied_input_energy_sd": 16.921586726022618,
+        "sampled_control_energy_mean": 182.45583891706133,
+        "terminal_norm_mean": 3.9935956185781776,
+        "min_coordinate": -3.3027422428131104,
+        "negative_trajectories": 10,
+        "settled_count": 0
       },
       "self_only": {
         "label": "Self-only neural controller",
         "n_trials": 10,
-        "total_j_mean": 1157.2992145759104,
-        "total_j_sd": 120.1041128197438,
-        "total_j_median": 1189.7960142235106,
+        "total_j_mean": 899.2947229410034,
+        "total_j_sd": 83.19420356911594,
+        "total_j_median": 908.3176151013319,
         "total_j_p10_p90": [
-          1050.1679467380934,
-          1253.5077708857887
+          811.5735419743293,
+          958.8162470113077
         ],
-        "running_j_mean": 648.6358198160691,
-        "state_cost_plus_terminal_mean": 1141.2243678335283,
-        "state_cost_plus_terminal_sd": 119.07538988321592,
-        "terminal_cost_mean": 508.6633947598416,
-        "ise_state_mean": 210.8536576912289,
-        "applied_input_energy_mean": 207.37055409021315,
-        "applied_input_energy_sd": 14.58375419862135,
-        "sampled_control_energy_mean": 200.93558427978078,
-        "terminal_norm_mean": 6.494384515619572
+        "running_j_mean": 598.7401601902674,
+        "state_cost_plus_terminal_mean": 887.4373722266018,
+        "state_cost_plus_terminal_sd": 82.76172383156361,
+        "terminal_cost_mean": 300.554562750736,
+        "ise_state_mean": 195.62760315862198,
+        "applied_input_energy_mean": 148.21688393001938,
+        "applied_input_energy_sd": 10.873548959966408,
+        "sampled_control_energy_mean": 141.17762557939045,
+        "terminal_norm_mean": 5.002129100408802,
+        "min_coordinate": -1.1235759258270264,
+        "negative_trajectories": 10,
+        "settled_count": 0
       },
       "gnn": {
         "label": "1-hop GNN",
         "n_trials": 10,
-        "total_j_mean": 636.0812902011245,
-        "total_j_sd": 67.73588037114139,
-        "total_j_median": 632.2048992954155,
+        "total_j_mean": 772.2822060858473,
+        "total_j_sd": 81.36540448418351,
+        "total_j_median": 779.6983188800905,
         "total_j_p10_p90": [
-          556.5175475859544,
-          709.2654317051959
+          695.5505566536258,
+          835.0508147209816
         ],
-        "running_j_mean": 515.9291715073383,
-        "state_cost_plus_terminal_mean": 618.4743845553984,
-        "state_cost_plus_terminal_sd": 66.72432979572696,
-        "terminal_cost_mean": 120.15211869378611,
-        "ise_state_mean": 166.10742195387078,
-        "applied_input_energy_mean": 227.27593011358255,
-        "applied_input_energy_sd": 14.459078826711997,
-        "sampled_control_energy_mean": 220.08632057157465,
-        "terminal_norm_mean": 3.1624384419873146
+        "running_j_mean": 585.0951739985907,
+        "state_cost_plus_terminal_mean": 756.4538602045012,
+        "state_cost_plus_terminal_sd": 80.53406933276939,
+        "terminal_cost_mean": 187.1870320872566,
+        "ise_state_mean": 189.75560937241485,
+        "applied_input_energy_mean": 197.85432351682675,
+        "applied_input_energy_sd": 15.615421346953053,
+        "sampled_control_energy_mean": 190.658383220736,
+        "terminal_norm_mean": 3.9461647743081967,
+        "min_coordinate": -2.996884822845459,
+        "negative_trajectories": 10,
+        "settled_count": 0
       }
     },
     "additional_80": {
@@ -224,167 +277,217 @@
         "applied_input_energy_mean": 0.0,
         "applied_input_energy_sd": 0.0,
         "sampled_control_energy_mean": 0.0,
-        "terminal_norm_mean": 10.869503244858564
+        "terminal_norm_mean": 10.869503244858564,
+        "min_coordinate": 1.0011253356933594,
+        "negative_trajectories": 0,
+        "settled_count": 0
       },
       "random_proportional": {
         "label": "Random actuators + proportional",
         "n_trials": 80,
-        "total_j_mean": 1782.3451514804924,
-        "total_j_sd": 60.795177209632385,
-        "total_j_median": 1781.0316560195379,
+        "total_j_mean": 1782.5830483900627,
+        "total_j_sd": 60.79959981800873,
+        "total_j_median": 1781.2642150049455,
         "total_j_p10_p90": [
-          1709.9571003526116,
-          1865.2383852886753
+          1710.142870073083,
+          1865.4846174712904
         ],
-        "running_j_mean": 955.4848790167476,
+        "running_j_mean": 955.7227759263184,
         "state_cost_plus_terminal_mean": 1777.4890456746666,
-        "state_cost_plus_terminal_sd": 60.61243912334486,
+        "state_cost_plus_terminal_sd": 60.61243912334485,
         "terminal_cost_mean": 826.8602724637445,
         "ise_state_mean": 316.8762577369741,
         "applied_input_energy_mean": 63.67503394245007,
         "applied_input_energy_sd": 6.447604264587134,
         "sampled_control_energy_mean": 60.70132257281712,
-        "terminal_norm_mean": 8.300377279759374
+        "terminal_norm_mean": 8.300377279759374,
+        "min_coordinate": 5.5801915550546255e-06,
+        "negative_trajectories": 0,
+        "settled_count": 0
       },
       "proportional": {
         "label": "Greedy actuators + proportional",
         "n_trials": 80,
-        "total_j_mean": 1225.0764868345898,
-        "total_j_sd": 52.000848347006645,
-        "total_j_median": 1224.3477074747898,
+        "total_j_mean": 1340.991466169491,
+        "total_j_sd": 57.80926254070719,
+        "total_j_median": 1339.3593154354082,
         "total_j_p10_p90": [
-          1160.8717124137268,
-          1286.7461398612388
+          1273.3504833499449,
+          1407.0352089984544
         ],
-        "running_j_mean": 751.3810130646802,
-        "state_cost_plus_terminal_mean": 1222.2076497105877,
-        "state_cost_plus_terminal_sd": 51.96275205201708,
-        "terminal_cost_mean": 473.6954737699094,
-        "ise_state_mean": 249.5040586468928,
-        "applied_input_energy_mean": 38.93818204156662,
-        "applied_input_energy_sd": 5.418749175349331,
-        "sampled_control_energy_mean": 35.860464050022834,
-        "terminal_norm_mean": 6.282345043847785
+        "running_j_mean": 799.8987157358358,
+        "state_cost_plus_terminal_mean": 1338.0521489256248,
+        "state_cost_plus_terminal_sd": 57.83751741250963,
+        "terminal_cost_mean": 541.0927504336552,
+        "ise_state_mean": 265.65313283065655,
+        "applied_input_energy_mean": 36.741465548327234,
+        "applied_input_energy_sd": 5.687509309860711,
+        "sampled_control_energy_mean": 33.641500556946866,
+        "terminal_norm_mean": 6.714427355485721,
+        "min_coordinate": 5.294564743962837e-06,
+        "negative_trajectories": 0,
+        "settled_count": 0
       },
       "care": {
         "label": "Steady-state CARE-LQR",
         "n_trials": 80,
-        "total_j_mean": 778.139386676947,
-        "total_j_sd": 45.5811894647207,
-        "total_j_median": 775.6487659450888,
+        "total_j_mean": 921.9576321104985,
+        "total_j_sd": 53.770389731961,
+        "total_j_median": 921.8113809668737,
         "total_j_p10_p90": [
-          716.6564236295757,
-          831.0489003961214
+          850.8040755956039,
+          983.3753592715143
         ],
-        "running_j_mean": 555.3417159171993,
-        "state_cost_plus_terminal_mean": 768.0421208430283,
-        "state_cost_plus_terminal_sd": 45.2694201348298,
-        "terminal_cost_mean": 222.7976707597476,
-        "ise_state_mean": 181.74815002776026,
-        "applied_input_energy_mean": 133.27762841274807,
-        "applied_input_energy_sd": 8.423668650029958,
-        "sampled_control_energy_mean": 126.21582292398205,
-        "terminal_norm_mean": 4.307841901981095
+        "running_j_mean": 619.1345300946919,
+        "state_cost_plus_terminal_mean": 912.1020933303996,
+        "state_cost_plus_terminal_sd": 53.61599852245069,
+        "terminal_cost_mean": 302.82310201580657,
+        "ise_state_mean": 203.09299710486437,
+        "applied_input_energy_mean": 123.19423475123499,
+        "applied_input_energy_sd": 8.478448111874048,
+        "sampled_control_energy_mean": 116.14895470901938,
+        "terminal_norm_mean": 5.022341417724364,
+        "min_coordinate": -1.5617616176605225,
+        "negative_trajectories": 80,
+        "settled_count": 0
       },
       "finite_lqr": {
         "label": "Finite-horizon Riccati LQR",
         "n_trials": 80,
-        "total_j_mean": 737.7762473644907,
-        "total_j_sd": 43.37094144367716,
-        "total_j_median": 734.390583913412,
+        "total_j_mean": 885.7199589018685,
+        "total_j_sd": 52.066785442740596,
+        "total_j_median": 886.8456066961754,
         "total_j_p10_p90": [
-          681.2291458545218,
-          787.4836012374465
+          819.2861639258895,
+          945.7529419374973
         ],
-        "running_j_mean": 555.1078250560847,
-        "state_cost_plus_terminal_mean": 726.0968192643392,
-        "state_cost_plus_terminal_sd": 42.97535701401837,
-        "terminal_cost_mean": 182.66842230840595,
-        "ise_state_mean": 181.14279898531106,
-        "applied_input_energy_mean": 149.132111398816,
-        "applied_input_energy_sd": 9.062665080827301,
-        "sampled_control_energy_mean": 145.992851251894,
-        "terminal_norm_mean": 3.9008316975480093
+        "running_j_mean": 616.2009306850011,
+        "state_cost_plus_terminal_mean": 875.0557259628152,
+        "state_cost_plus_terminal_sd": 51.8610850624363,
+        "terminal_cost_mean": 269.51902821686724,
+        "ise_state_mean": 201.84556591531603,
+        "applied_input_energy_mean": 133.30291173816303,
+        "applied_input_energy_sd": 8.812977087175227,
+        "sampled_control_energy_mean": 129.40855498409596,
+        "terminal_norm_mean": 4.738264031259542,
+        "min_coordinate": -1.611895203590393,
+        "negative_trajectories": 80,
+        "settled_count": 0
       },
       "local_linear": {
-        "label": "Local linear feedback (1-hop)",
+        "label": "Local linear feedback (1-hop, zero bias)",
         "n_trials": 80,
-        "total_j_mean": 689.2888814327152,
-        "total_j_sd": 43.57424130992322,
-        "total_j_median": 686.61583506846,
+        "total_j_mean": 865.2198717453418,
+        "total_j_sd": 53.78150978662439,
+        "total_j_median": 865.1428390189569,
         "total_j_p10_p90": [
-          638.2173937934612,
-          738.5834811162601
+          791.7214887171765,
+          930.3292675316609
         ],
-        "running_j_mean": 535.4414685389723,
-        "state_cost_plus_terminal_mean": 673.9466858636794,
-        "state_cost_plus_terminal_sd": 43.05798825642165,
-        "terminal_cost_mean": 153.84741289374273,
-        "ise_state_mean": 173.36642432331217,
-        "applied_input_energy_mean": 198.86047890159253,
-        "applied_input_energy_sd": 10.558819669190871,
-        "sampled_control_energy_mean": 191.77744461294787,
-        "terminal_norm_mean": 3.57969399719002
+        "running_j_mean": 602.1133178676287,
+        "state_cost_plus_terminal_mean": 852.3377411788454,
+        "state_cost_plus_terminal_sd": 53.529922175684995,
+        "terminal_cost_mean": 263.10655387771305,
+        "ise_state_mean": 196.41039576704412,
+        "applied_input_energy_mean": 161.02663208120347,
+        "applied_input_energy_sd": 9.712433414594846,
+        "sampled_control_energy_mean": 154.01831484653394,
+        "terminal_norm_mean": 4.681243007992299,
+        "min_coordinate": -2.6718838214874268,
+        "negative_trajectories": 80,
+        "settled_count": 0
+      },
+      "local_affine": {
+        "label": "Local affine feedback (1-hop, with bias)",
+        "n_trials": 80,
+        "total_j_mean": 842.9308361137546,
+        "total_j_sd": 54.2316428363088,
+        "total_j_median": 843.8221918628481,
+        "total_j_p10_p90": [
+          767.3141682316077,
+          909.1335479453436
+        ],
+        "running_j_mean": 600.5125501558239,
+        "state_cost_plus_terminal_mean": 829.1528599177666,
+        "state_cost_plus_terminal_sd": 53.991353030839754,
+        "terminal_cost_mean": 242.41828595793058,
+        "ise_state_mean": 195.57819131994535,
+        "applied_input_energy_mean": 172.22470244985,
+        "applied_input_energy_sd": 9.612348813186705,
+        "sampled_control_energy_mean": 165.1613724996311,
+        "terminal_norm_mean": 4.493242970921815,
+        "min_coordinate": -2.7919156551361084,
+        "negative_trajectories": 80,
+        "settled_count": 0
       },
       "full_linear": {
         "label": "Full-state linear feedback",
         "n_trials": 80,
-        "total_j_mean": 663.4243685618563,
-        "total_j_sd": 43.39875796189715,
-        "total_j_median": 661.5991319798082,
+        "total_j_mean": 810.8782368443688,
+        "total_j_sd": 53.95339752246543,
+        "total_j_median": 814.2448574628436,
         "total_j_p10_p90": [
-          614.6477685535446,
-          714.318219027696
+          736.5828187935721,
+          874.8636679455723
         ],
-        "running_j_mean": 548.7249825516191,
-        "state_cost_plus_terminal_mean": 647.1414126756654,
-        "state_cost_plus_terminal_sd": 42.888541773959965,
-        "terminal_cost_mean": 114.69938601023723,
-        "ise_state_mean": 177.4806755551427,
-        "applied_input_energy_mean": 210.69188116817523,
-        "applied_input_energy_sd": 11.972396144374706,
-        "sampled_control_energy_mean": 203.5369485773872,
-        "terminal_norm_mean": 3.0896635219353916
+        "running_j_mean": 615.3663031054496,
+        "state_cost_plus_terminal_mean": 794.9813510694481,
+        "state_cost_plus_terminal_sd": 53.52403209702446,
+        "terminal_cost_mean": 195.51193373891914,
+        "ise_state_mean": 199.82313911017633,
+        "applied_input_energy_mean": 198.71107218650872,
+        "applied_input_energy_sd": 10.57989613528786,
+        "sampled_control_energy_mean": 191.550195817094,
+        "terminal_norm_mean": 4.0351894068721705,
+        "min_coordinate": -3.413259506225586,
+        "negative_trajectories": 80,
+        "settled_count": 0
       },
       "self_only": {
         "label": "Self-only neural controller",
         "n_trials": 80,
-        "total_j_mean": 1191.4664878371104,
-        "total_j_sd": 95.14868435295197,
-        "total_j_median": 1217.6837867373988,
+        "total_j_mean": 939.468042234538,
+        "total_j_sd": 56.4276362201926,
+        "total_j_median": 941.7850928389241,
         "total_j_p10_p90": [
-          1054.8565947764992,
-          1277.9312891056397
+          869.7464608395353,
+          1002.5214994481659
         ],
-        "running_j_mean": 675.834510287338,
-        "state_cost_plus_terminal_mean": 1175.1325167923312,
-        "state_cost_plus_terminal_sd": 94.40471043065409,
-        "terminal_cost_mean": 515.6319775497724,
-        "ise_state_mean": 219.83351308085292,
-        "applied_input_energy_mean": 210.4957769582291,
-        "applied_input_energy_sd": 13.077575891862143,
-        "sampled_control_energy_mean": 204.17463805974026,
-        "terminal_norm_mean": 6.54293821778586
+        "running_j_mean": 630.5972033990261,
+        "state_cost_plus_terminal_mean": 927.315984701969,
+        "state_cost_plus_terminal_sd": 56.525462745528756,
+        "terminal_cost_mean": 308.8708388355121,
+        "ise_state_mean": 206.14838195548563,
+        "applied_input_energy_mean": 151.90071915711533,
+        "applied_input_energy_sd": 8.485593607619,
+        "sampled_control_energy_mean": 144.86154913269633,
+        "terminal_norm_mean": 5.072173245903131,
+        "min_coordinate": -1.1235759258270264,
+        "negative_trajectories": 80,
+        "settled_count": 0
       },
       "gnn": {
         "label": "1-hop GNN",
         "n_trials": 80,
-        "total_j_mean": 668.4874472746881,
-        "total_j_sd": 43.20268829185044,
-        "total_j_median": 666.9015374201915,
+        "total_j_mean": 809.8518600659966,
+        "total_j_sd": 53.543775898747185,
+        "total_j_median": 812.6767116667047,
         "total_j_p10_p90": [
-          618.413887737454,
-          717.8440331127334
+          735.9588045953977,
+          874.1595552227215
         ],
-        "running_j_mean": 545.4962838347053,
-        "state_cost_plus_terminal_mean": 650.2778246205633,
-        "state_cost_plus_terminal_sd": 42.81919466052505,
-        "terminal_cost_mean": 122.99116343998271,
-        "ise_state_mean": 175.76222039352683,
-        "applied_input_energy_mean": 234.80964156170404,
-        "applied_input_energy_sd": 9.185341617852897,
-        "sampled_control_energy_mean": 227.62028317655927,
-        "terminal_norm_mean": 3.2004864011779035
+        "running_j_mean": 617.7684250443575,
+        "state_cost_plus_terminal_mean": 793.4491619840787,
+        "state_cost_plus_terminal_sd": 53.27883506239271,
+        "terminal_cost_mean": 192.08343502163908,
+        "ise_state_mean": 200.4552423208132,
+        "applied_input_energy_mean": 205.03372602397363,
+        "applied_input_energy_sd": 9.942221755717423,
+        "sampled_control_energy_mean": 197.83798805874702,
+        "terminal_norm_mean": 3.999661130716194,
+        "min_coordinate": -3.083652973175049,
+        "negative_trajectories": 80,
+        "settled_count": 0
       }
     },
     "pooled_90": {
@@ -406,167 +509,1274 @@
         "applied_input_energy_mean": 0.0,
         "applied_input_energy_sd": 0.0,
         "sampled_control_energy_mean": 0.0,
-        "terminal_norm_mean": 10.860748809307108
+        "terminal_norm_mean": 10.860748809307108,
+        "min_coordinate": 1.0011253356933594,
+        "negative_trajectories": 0,
+        "settled_count": 0
       },
       "random_proportional": {
         "label": "Random actuators + proportional",
         "n_trials": 90,
-        "total_j_mean": 1777.00984858376,
-        "total_j_sd": 70.2840898714057,
-        "total_j_median": 1771.9221484606976,
+        "total_j_mean": 1777.247278345247,
+        "total_j_sd": 70.28902019617998,
+        "total_j_median": 1772.131941305801,
         "total_j_p10_p90": [
-          1701.6054121404522,
-          1865.2383852886753
+          1701.8546353258255,
+          1865.4846174712904
         ],
-        "running_j_mean": 951.3565997011694,
+        "running_j_mean": 951.5940294626563,
         "state_cost_plus_terminal_mean": 1772.1831496736702,
-        "state_cost_plus_terminal_sd": 70.05930750384759,
+        "state_cost_plus_terminal_sd": 70.05930750384756,
         "terminal_cost_mean": 825.6532488825907,
         "ise_state_mean": 315.5099669303597,
         "applied_input_energy_mean": 63.301608394716006,
         "applied_input_energy_sd": 6.540639001883194,
         "sampled_control_energy_mean": 60.33373637612832,
-        "terminal_norm_mean": 8.294203840503727
+        "terminal_norm_mean": 8.294203840503727,
+        "min_coordinate": 5.5801915550546255e-06,
+        "negative_trajectories": 0,
+        "settled_count": 0
       },
       "proportional": {
         "label": "Greedy actuators + proportional",
         "n_trials": 90,
-        "total_j_mean": 1220.225267483403,
-        "total_j_sd": 57.511632711735444,
-        "total_j_median": 1216.8059706160316,
+        "total_j_mean": 1335.768206012281,
+        "total_j_sd": 63.35408966113266,
+        "total_j_median": 1335.1723140182535,
         "total_j_p10_p90": [
-          1156.5681942849262,
-          1286.7461398612388
+          1266.0263777092173,
+          1407.0352089984544
         ],
-        "running_j_mean": 747.6895049440427,
-        "state_cost_plus_terminal_mean": 1217.376920047113,
-        "state_cost_plus_terminal_sd": 57.40629668675793,
-        "terminal_cost_mean": 472.5357625393603,
-        "ise_state_mean": 248.28038583591754,
-        "applied_input_energy_mean": 38.663788740624454,
-        "applied_input_energy_sd": 5.641875190731721,
-        "sampled_control_energy_mean": 35.604342953625356,
-        "terminal_norm_mean": 6.274542724519033
+        "running_j_mean": 796.0292857523746,
+        "state_cost_plus_terminal_mean": 1332.849839294019,
+        "state_cost_plus_terminal_sd": 63.314896190643594,
+        "terminal_cost_mean": 539.7389202599063,
+        "ise_state_mean": 264.37030634470415,
+        "applied_input_energy_mean": 36.47958397827615,
+        "applied_input_energy_sd": 5.915036339744916,
+        "sampled_control_energy_mean": 33.39773166269166,
+        "terminal_norm_mean": 6.705919138445426,
+        "min_coordinate": 5.294564743962837e-06,
+        "negative_trajectories": 0,
+        "settled_count": 0
       },
       "care": {
         "label": "Steady-state CARE-LQR",
         "n_trials": 90,
-        "total_j_mean": 774.2030579486822,
-        "total_j_sd": 50.10345921986298,
-        "total_j_median": 772.3967480973555,
+        "total_j_mean": 917.5766304483986,
+        "total_j_sd": 58.50008147193,
+        "total_j_median": 915.9557041124986,
         "total_j_p10_p90": [
-          715.3509152682343,
-          831.0489003961214
+          840.8594659545463,
+          983.3753592715143
         ],
-        "running_j_mean": 552.0923957399762,
-        "state_cost_plus_terminal_mean": 764.1628340795884,
-        "state_cost_plus_terminal_sd": 49.66835549915651,
-        "terminal_cost_mean": 222.1106622087061,
-        "ise_state_mean": 180.68405729029416,
-        "applied_input_energy_mean": 132.5612265840271,
-        "applied_input_energy_sd": 9.37130941825228,
-        "sampled_control_energy_mean": 125.50279836366936,
-        "terminal_norm_mean": 4.301003606341172
+        "running_j_mean": 615.6411341969044,
+        "state_cost_plus_terminal_mean": 907.77237855377,
+        "state_cost_plus_terminal_sd": 58.2364208879614,
+        "terminal_cost_mean": 301.9354962514941,
+        "ise_state_mean": 201.94562743409196,
+        "applied_input_energy_mean": 122.55314868285802,
+        "applied_input_energy_sd": 9.31175532512191,
+        "sampled_control_energy_mean": 115.50934588062592,
+        "terminal_norm_mean": 5.014792519732577,
+        "min_coordinate": -1.5617616176605225,
+        "negative_trajectories": 90,
+        "settled_count": 0
       },
       "finite_lqr": {
         "label": "Finite-horizon Riccati LQR",
         "n_trials": 90,
-        "total_j_mean": 734.0570693350329,
-        "total_j_sd": 47.658505422175885,
-        "total_j_median": 731.1419549328137,
+        "total_j_mean": 881.5552065603802,
+        "total_j_sd": 56.68076292190152,
+        "total_j_median": 881.0539779774297,
         "total_j_p10_p90": [
-          680.0989859532339,
-          787.4836012374465
+          808.1472274758102,
+          945.7529419374973
         ],
-        "running_j_mean": 551.8655189546461,
-        "state_cost_plus_terminal_mean": 722.4407369590513,
-        "state_cost_plus_terminal_sd": 47.12879366663263,
-        "terminal_cost_mean": 182.19155038038687,
-        "ise_state_mean": 180.08306219288815,
-        "applied_input_energy_mean": 148.34359981786614,
-        "applied_input_energy_sd": 10.17460190282199,
-        "sampled_control_energy_mean": 145.20415469976922,
-        "terminal_norm_mean": 3.8956203389896604
+        "running_j_mean": 612.7232990960069,
+        "state_cost_plus_terminal_mean": 870.9464627245459,
+        "state_cost_plus_terminal_sd": 56.36127805737285,
+        "terminal_cost_mean": 268.8319074643732,
+        "ise_state_mean": 200.7048517533909,
+        "applied_input_energy_mean": 132.60929794792813,
+        "applied_input_energy_sd": 9.71867850098076,
+        "sampled_control_energy_mean": 128.70890825854073,
+        "terminal_norm_mean": 4.732063008330548,
+        "min_coordinate": -1.611895203590393,
+        "negative_trajectories": 90,
+        "settled_count": 0
       },
       "local_linear": {
-        "label": "Local linear feedback (1-hop)",
+        "label": "Local linear feedback (1-hop, zero bias)",
         "n_trials": 90,
-        "total_j_mean": 685.5850118365207,
-        "total_j_sd": 47.97191749485456,
-        "total_j_median": 682.5050487250905,
+        "total_j_mean": 860.9785950447491,
+        "total_j_sd": 58.682822843543974,
+        "total_j_median": 858.6587280452818,
         "total_j_p10_p90": [
-          632.4706819528953,
-          738.5834811162601
+          786.0470869019028,
+          930.3292675316609
         ],
-        "running_j_mean": 532.2008170108965,
-        "state_cost_plus_terminal_mean": 670.3163549702673,
-        "state_cost_plus_terminal_sd": 47.32621167814943,
-        "terminal_cost_mean": 153.38419482562432,
-        "ise_state_mean": 172.31072004821436,
-        "applied_input_energy_mean": 197.9377486220372,
-        "applied_input_energy_sd": 11.67329302890105,
-        "sampled_control_energy_mean": 190.8582108281675,
-        "terminal_norm_mean": 3.574167930622152
+        "running_j_mean": 598.6444846528373,
+        "state_cost_plus_terminal_mean": 848.1554112154967,
+        "state_cost_plus_terminal_sd": 58.32525044949805,
+        "terminal_cost_mean": 262.3341103919118,
+        "ise_state_mean": 195.27376694119496,
+        "applied_input_energy_mean": 160.28979786565563,
+        "applied_input_energy_sd": 10.64520345672748,
+        "sampled_control_energy_mean": 153.2835194322303,
+        "terminal_norm_mean": 4.674122595843205,
+        "min_coordinate": -2.6718838214874268,
+        "negative_trajectories": 90,
+        "settled_count": 0
+      },
+      "local_affine": {
+        "label": "Local affine feedback (1-hop, with bias)",
+        "n_trials": 90,
+        "total_j_mean": 838.6899367994748,
+        "total_j_sd": 59.155478285989595,
+        "total_j_median": 837.7241902446608,
+        "total_j_p10_p90": [
+          764.1739085183276,
+          909.1335479453436
+        ],
+        "running_j_mean": 597.0197908978722,
+        "state_cost_plus_terminal_mean": 824.9705919336998,
+        "state_cost_plus_terminal_sd": 58.80804611426418,
+        "terminal_cost_mean": 241.67014590160264,
+        "ise_state_mean": 194.4334820106991,
+        "applied_input_energy_mean": 171.49181082218846,
+        "applied_input_energy_sd": 10.533518900196427,
+        "sampled_control_energy_mean": 164.4297911482142,
+        "terminal_norm_mean": 4.486034149366613,
+        "min_coordinate": -2.7919156551361084,
+        "negative_trajectories": 90,
+        "settled_count": 0
       },
       "full_linear": {
         "label": "Full-state linear feedback",
         "n_trials": 90,
-        "total_j_mean": 659.8064364960294,
-        "total_j_sd": 47.812336015500215,
-        "total_j_median": 656.6484670592856,
+        "total_j_mean": 806.7305120990743,
+        "total_j_sd": 58.90156078135026,
+        "total_j_median": 808.2869919840009,
         "total_j_p10_p90": [
-          609.0722166541711,
-          714.318219027696
+          735.2389672821514,
+          874.8636679455723
         ],
-        "running_j_mean": 545.2981875773905,
-        "state_cost_plus_terminal_mean": 643.6086043698921,
-        "state_cost_plus_terminal_sd": 47.1465884630628,
-        "terminal_cost_mean": 114.50824891863877,
-        "ise_state_mean": 176.36678515041774,
-        "applied_input_energy_mean": 209.6257086807896,
-        "applied_input_energy_sd": 13.356047624077515,
-        "sampled_control_energy_mean": 202.4729015767168,
-        "terminal_norm_mean": 3.08703148502067
+        "running_j_mean": 611.6385268022775,
+        "state_cost_plus_terminal_mean": 790.9145985085405,
+        "state_cost_plus_terminal_sd": 58.36238721752692,
+        "terminal_cost_mean": 195.09198529679654,
+        "ise_state_mean": 198.60753773724804,
+        "applied_input_energy_mean": 197.69891988166972,
+        "applied_input_energy_sd": 11.811361197046612,
+        "sampled_control_energy_mean": 190.53971171709037,
+        "terminal_norm_mean": 4.030567874839505,
+        "min_coordinate": -3.413259506225586,
+        "negative_trajectories": 90,
+        "settled_count": 0
       },
       "self_only": {
         "label": "Self-only neural controller",
         "n_trials": 90,
-        "total_j_mean": 1187.6701241414216,
-        "total_j_sd": 98.82018808326973,
-        "total_j_median": 1215.1345002281835,
+        "total_j_mean": 935.004340090812,
+        "total_j_sd": 61.30839564973117,
+        "total_j_median": 935.9743698837071,
         "total_j_p10_p90": [
-          1054.8565947764992,
-          1276.6953074322162
+          859.452127625116,
+          1002.5214994481659
         ],
-        "running_j_mean": 672.8124335683082,
-        "state_cost_plus_terminal_mean": 1171.3649446857976,
-        "state_cost_plus_terminal_sd": 98.03568197198864,
-        "terminal_cost_mean": 514.8576905731134,
-        "ise_state_mean": 218.83575137089468,
-        "applied_input_energy_mean": 210.148529972894,
-        "applied_input_energy_sd": 13.289727068263701,
-        "sampled_control_energy_mean": 203.81474319530037,
-        "terminal_norm_mean": 6.537543361989606
+        "running_j_mean": 627.0575319313862,
+        "state_cost_plus_terminal_mean": 922.8850277602614,
+        "state_cost_plus_terminal_sd": 61.304458564092116,
+        "terminal_cost_mean": 307.94680815942587,
+        "ise_state_mean": 204.97940653361192,
+        "applied_input_energy_mean": 151.49140413188243,
+        "applied_input_energy_sd": 8.859014560482464,
+        "sampled_control_energy_mean": 144.4522242934401,
+        "terminal_norm_mean": 5.064390563070428,
+        "min_coordinate": -1.1235759258270264,
+        "negative_trajectories": 90,
+        "settled_count": 0
       },
       "gnn": {
         "label": "1-hop GNN",
         "n_trials": 90,
-        "total_j_mean": 664.8867631554032,
-        "total_j_sd": 47.67179736481816,
-        "total_j_median": 661.6650098197804,
+        "total_j_mean": 805.6774540682022,
+        "total_j_sd": 58.50969953597933,
+        "total_j_median": 805.6594330489052,
         "total_j_p10_p90": [
-          613.496721355821,
-          717.8440331127334
+          734.1039286633413,
+          874.1595552227215
         ],
-        "running_j_mean": 542.2110491316646,
-        "state_cost_plus_terminal_mean": 646.7441090577672,
-        "state_cost_plus_terminal_sd": 47.162930507581,
-        "terminal_cost_mean": 122.67571402373865,
-        "ise_state_mean": 174.68946501134283,
-        "applied_input_energy_mean": 233.9725625119127,
-        "applied_input_energy_sd": 10.189752269224629,
-        "sampled_control_energy_mean": 226.7831762204499,
-        "terminal_norm_mean": 3.1962588501567275
+        "running_j_mean": 614.1380638170501,
+        "state_cost_plus_terminal_mean": 789.338572897459,
+        "state_cost_plus_terminal_sd": 58.129539553341225,
+        "terminal_cost_mean": 191.53939025115216,
+        "ise_state_mean": 199.26639421543558,
+        "applied_input_energy_mean": 204.2360146342906,
+        "applied_input_energy_sd": 10.956683909175768,
+        "sampled_control_energy_mean": 197.0402541878569,
+        "terminal_norm_mean": 3.9937170911153053,
+        "min_coordinate": -3.083652973175049,
+        "negative_trajectories": 90,
+        "settled_count": 0
+      }
+    }
+  },
+  "ood_policy_summaries": {
+    "ood_small": {
+      "uncontrolled": {
+        "label": "Uncontrolled cascade",
+        "n_trials": 20,
+        "total_j_mean": 6.385992228948545,
+        "total_j_sd": 1.2374232201479671,
+        "total_j_median": 6.599903905927378,
+        "total_j_p10_p90": [
+          4.867701337871664,
+          7.807558700767382
+        ],
+        "running_j_mean": 4.857398668884545,
+        "state_cost_plus_terminal_mean": 6.385992228948545,
+        "state_cost_plus_terminal_sd": 1.2374232201479671,
+        "terminal_cost_mean": 1.528593560063999,
+        "ise_state_mean": 1.6191328896281818,
+        "applied_input_energy_mean": 0.0,
+        "applied_input_energy_sd": 0.0,
+        "sampled_control_energy_mean": 0.0,
+        "terminal_norm_mean": 0.3541125779748688,
+        "min_coordinate": 0.006486011203378439,
+        "negative_trajectories": 0,
+        "settled_count": 0
+      },
+      "random_proportional": {
+        "label": "Random actuators + proportional",
+        "n_trials": 20,
+        "total_j_mean": 3.700165391218775,
+        "total_j_sd": 0.7395090331401807,
+        "total_j_median": 3.7151479923737343,
+        "total_j_p10_p90": [
+          2.976510673339416,
+          4.717302917304208
+        ],
+        "running_j_mean": 3.0456323442950266,
+        "state_cost_plus_terminal_mean": 3.674227333782305,
+        "state_cost_plus_terminal_sd": 0.738580258916124,
+        "terminal_cost_mean": 0.6545330469237485,
+        "ise_state_mean": 1.0065647622861853,
+        "applied_input_energy_mean": 0.3242257179558822,
+        "applied_input_energy_sd": 0.07184314973570621,
+        "sampled_control_energy_mean": 0.29221282609084653,
+        "terminal_norm_mean": 0.23105618108123727,
+        "min_coordinate": 1.8486176145415811e-07,
+        "negative_trajectories": 0,
+        "settled_count": 0
+      },
+      "proportional": {
+        "label": "Greedy actuators + proportional",
+        "n_trials": 20,
+        "total_j_mean": 2.9572019713483275,
+        "total_j_sd": 0.6853109567107017,
+        "total_j_median": 2.980505679685324,
+        "total_j_p10_p90": [
+          2.030505324678682,
+          3.8448493221428457
+        ],
+        "running_j_mean": 2.6364528573716113,
+        "state_cost_plus_terminal_mean": 2.9387765945216797,
+        "state_cost_plus_terminal_sd": 0.68481806726381,
+        "terminal_cost_mean": 0.3207491139767159,
+        "ise_state_mean": 0.8726758268483211,
+        "applied_input_energy_mean": 0.2303172103331025,
+        "applied_input_energy_sd": 0.04736893724264021,
+        "sampled_control_energy_mean": 0.20079761382341593,
+        "terminal_norm_mean": 0.1610049461378728,
+        "min_coordinate": 1.8486176145415811e-07,
+        "negative_trajectories": 0,
+        "settled_count": 0
+      },
+      "care": {
+        "label": "Steady-state CARE-LQR",
+        "n_trials": 20,
+        "total_j_mean": 2.1932309924280946,
+        "total_j_sd": 0.4951926607427231,
+        "total_j_median": 2.208125956962011,
+        "total_j_p10_p90": [
+          1.578551836593444,
+          2.827812281678349
+        ],
+        "running_j_mean": 2.0616848482709798,
+        "state_cost_plus_terminal_mean": 2.066162379119912,
+        "state_cost_plus_terminal_sd": 0.48463284647992766,
+        "terminal_cost_mean": 0.13154614415711507,
+        "ise_state_mean": 0.6448720783209321,
+        "applied_input_energy_mean": 1.5883576663522878,
+        "applied_input_energy_sd": 0.23816774278853237,
+        "sampled_control_energy_mean": 1.1874473652879407,
+        "terminal_norm_mean": 0.1028044314584324,
+        "min_coordinate": -0.13795487582683563,
+        "negative_trajectories": 20,
+        "settled_count": 20
+      },
+      "finite_lqr": {
+        "label": "Finite-horizon Riccati LQR",
+        "n_trials": 20,
+        "total_j_mean": 2.1816414425310704,
+        "total_j_sd": 0.49040926981549465,
+        "total_j_median": 2.1961861199170967,
+        "total_j_p10_p90": [
+          1.5712473636008812,
+          2.811844415672511
+        ],
+        "running_j_mean": 2.062330634896237,
+        "state_cost_plus_terminal_mean": 2.0520617529849083,
+        "state_cost_plus_terminal_sd": 0.47938133073335826,
+        "terminal_cost_mean": 0.11931080763483348,
+        "ise_state_mean": 0.6442503151166916,
+        "applied_input_energy_mean": 1.6197461193270264,
+        "applied_input_energy_sd": 0.24337680886388272,
+        "sampled_control_energy_mean": 1.2147971600960354,
+        "terminal_norm_mean": 0.0978854047420902,
+        "min_coordinate": -0.14124946296215057,
+        "negative_trajectories": 20,
+        "settled_count": 20
+      },
+      "local_linear": {
+        "label": "Local linear feedback (1-hop, zero bias)",
+        "n_trials": 20,
+        "total_j_mean": 2.210872566524799,
+        "total_j_sd": 0.4830423975558296,
+        "total_j_median": 2.22337777889612,
+        "total_j_p10_p90": [
+          1.5946261691395427,
+          2.8305834903252807
+        ],
+        "running_j_mean": 2.104433837910257,
+        "state_cost_plus_terminal_mean": 2.0389015457229367,
+        "state_cost_plus_terminal_sd": 0.46412773449660405,
+        "terminal_cost_mean": 0.10643872861454182,
+        "ise_state_mean": 0.6441542723694649,
+        "applied_input_energy_mean": 2.1496377600232797,
+        "applied_input_energy_sd": 0.3616613077946828,
+        "sampled_control_energy_mean": 1.7264337895071544,
+        "terminal_norm_mean": 0.09235906122972978,
+        "min_coordinate": -0.25756946206092834,
+        "negative_trajectories": 20,
+        "settled_count": 20
+      },
+      "local_affine": {
+        "label": "Local affine feedback (1-hop, with bias)",
+        "n_trials": 20,
+        "total_j_mean": 10.250486590813077,
+        "total_j_sd": 0.46198469324255453,
+        "total_j_median": 10.277517789922321,
+        "total_j_p10_p90": [
+          9.597491539365858,
+          10.880832504759331
+        ],
+        "running_j_mean": 6.449850220432235,
+        "state_cost_plus_terminal_mean": 9.66670029837994,
+        "state_cost_plus_terminal_sd": 0.4244796180692755,
+        "terminal_cost_mean": 3.8006363703808423,
+        "ise_state_mean": 1.9553546426663657,
+        "applied_input_energy_mean": 7.297328655414219,
+        "applied_input_energy_sd": 0.6241048025663986,
+        "sampled_control_energy_mean": 6.04964573124686,
+        "terminal_norm_mean": 0.5627776831389864,
+        "min_coordinate": -0.4648878872394562,
+        "negative_trajectories": 20,
+        "settled_count": 0
+      },
+      "full_linear": {
+        "label": "Full-state linear feedback",
+        "n_trials": 20,
+        "total_j_mean": 2.3697480162334696,
+        "total_j_sd": 0.48968932647246527,
+        "total_j_median": 2.4211408327352277,
+        "total_j_p10_p90": [
+          1.7274080795678441,
+          2.995569664029768
+        ],
+        "running_j_mean": 2.295173139304266,
+        "state_cost_plus_terminal_mean": 2.142588523755841,
+        "state_cost_plus_terminal_sd": 0.46877402775741156,
+        "terminal_cost_mean": 0.07457487692920303,
+        "ise_state_mean": 0.6893378822755458,
+        "applied_input_energy_mean": 2.839493655970357,
+        "applied_input_energy_sd": 0.4144249196347761,
+        "sampled_control_energy_mean": 2.2940270156167095,
+        "terminal_norm_mean": 0.07699010729269784,
+        "min_coordinate": -0.3344821631908417,
+        "negative_trajectories": 20,
+        "settled_count": 20
+      },
+      "self_only": {
+        "label": "Self-only neural controller",
+        "n_trials": 20,
+        "total_j_mean": 161.13778252699902,
+        "total_j_sd": 0.2881401945474026,
+        "total_j_median": 161.13165070263375,
+        "total_j_p10_p90": [
+          160.729461504558,
+          161.49780238523965
+        ],
+        "running_j_mean": 77.23540719046699,
+        "state_cost_plus_terminal_mean": 155.783092960379,
+        "state_cost_plus_terminal_sd": 0.2826747698608195,
+        "terminal_cost_mean": 83.90237533653203,
+        "ise_state_mean": 23.96023920794899,
+        "applied_input_energy_mean": 66.93361958275034,
+        "applied_input_energy_sd": 0.8130369630484074,
+        "sampled_control_energy_mean": 59.9627604385091,
+        "terminal_norm_mean": 2.644213116569566,
+        "min_coordinate": -1.1235759258270264,
+        "negative_trajectories": 20,
+        "settled_count": 0
+      },
+      "gnn": {
+        "label": "1-hop GNN",
+        "n_trials": 20,
+        "total_j_mean": 3.204303889744003,
+        "total_j_sd": 0.7774977908767875,
+        "total_j_median": 3.218757974531642,
+        "total_j_p10_p90": [
+          2.168763460585187,
+          4.268527310232697
+        ],
+        "running_j_mean": 2.8153299556977958,
+        "state_cost_plus_terminal_mean": 3.1865112341303314,
+        "state_cost_plus_terminal_sd": 0.7775532774905091,
+        "terminal_cost_mean": 0.38897393404620645,
+        "ise_state_mean": 0.9325124333613749,
+        "applied_input_energy_mean": 0.22240819517089488,
+        "applied_input_energy_sd": 0.05848691849717674,
+        "sampled_control_energy_mean": 0.18723309690308282,
+        "terminal_norm_mean": 0.17699284953637656,
+        "min_coordinate": -0.008011721074581146,
+        "negative_trajectories": 20,
+        "settled_count": 0
+      }
+    },
+    "ood_large": {
+      "uncontrolled": {
+        "label": "Uncontrolled cascade",
+        "n_trials": 20,
+        "total_j_mean": 7469.802269580774,
+        "total_j_sd": 438.89405873996446,
+        "total_j_median": 7414.783631806892,
+        "total_j_p10_p90": [
+          6862.008219043315,
+          7903.260165444776
+        ],
+        "running_j_mean": 4983.821404796903,
+        "state_cost_plus_terminal_mean": 7469.802269580774,
+        "state_cost_plus_terminal_sd": 438.89405873996446,
+        "terminal_cost_mean": 2485.9808647838704,
+        "ise_state_mean": 1661.2738015989678,
+        "applied_input_energy_mean": 0.0,
+        "applied_input_energy_sd": 0.0,
+        "sampled_control_energy_mean": 0.0,
+        "terminal_norm_mean": 14.387193086493648,
+        "min_coordinate": 1.5669525861740112,
+        "negative_trajectories": 0,
+        "settled_count": 0
+      },
+      "random_proportional": {
+        "label": "Random actuators + proportional",
+        "n_trials": 20,
+        "total_j_mean": 4664.41199102259,
+        "total_j_sd": 226.90193499125374,
+        "total_j_median": 4653.682814469952,
+        "total_j_p10_p90": [
+          4383.992432276467,
+          4966.100706562179
+        ],
+        "running_j_mean": 3332.2571814473645,
+        "state_cost_plus_terminal_mean": 4646.641397278491,
+        "state_cost_plus_terminal_sd": 225.975321472604,
+        "terminal_cost_mean": 1332.1548095752266,
+        "ise_state_mean": 1104.8288625677549,
+        "applied_input_energy_mean": 222.13242180124766,
+        "applied_input_energy_sd": 14.274773690789678,
+        "sampled_control_energy_mean": 215.80642060759578,
+        "terminal_norm_mean": 10.533861266008925,
+        "min_coordinate": 3.143967114738189e-05,
+        "negative_trajectories": 0,
+        "settled_count": 0
+      },
+      "proportional": {
+        "label": "Greedy actuators + proportional",
+        "n_trials": 20,
+        "total_j_mean": 3748.9172669884792,
+        "total_j_sd": 219.52724921595726,
+        "total_j_median": 3703.914263739929,
+        "total_j_p10_p90": [
+          3496.5696603135584,
+          4043.4176218507114
+        ],
+        "running_j_mean": 2908.8166426086395,
+        "state_cost_plus_terminal_mean": 3738.287925323138,
+        "state_cost_plus_terminal_sd": 219.4103696214962,
+        "terminal_cost_mean": 840.1006243798395,
+        "ise_state_mean": 966.0624336477664,
+        "applied_input_energy_mean": 132.86677081675884,
+        "applied_input_energy_sd": 9.300818134674268,
+        "sampled_control_energy_mean": 126.35024845875958,
+        "terminal_norm_mean": 8.365298155481542,
+        "min_coordinate": 3.11520961986389e-05,
+        "negative_trajectories": 0,
+        "settled_count": 0
+      },
+      "care": {
+        "label": "Steady-state CARE-LQR",
+        "n_trials": 20,
+        "total_j_mean": 3063.9650501008864,
+        "total_j_sd": 191.50248831785194,
+        "total_j_median": 3038.405313880178,
+        "total_j_p10_p90": [
+          2834.7504713673147,
+          3325.8260078738112
+        ],
+        "running_j_mean": 2566.1377439540456,
+        "state_cost_plus_terminal_mean": 3040.501628953282,
+        "state_cost_plus_terminal_sd": 191.0697123103625,
+        "terminal_cost_mean": 497.8273061468411,
+        "ise_state_mean": 847.558107602147,
+        "applied_input_energy_mean": 293.29276434506073,
+        "applied_input_energy_sd": 10.817278368183581,
+        "sampled_control_energy_mean": 286.1048279248906,
+        "terminal_norm_mean": 6.439206631529447,
+        "min_coordinate": -2.598574161529541,
+        "negative_trajectories": 20,
+        "settled_count": 0
+      },
+      "finite_lqr": {
+        "label": "Finite-horizon Riccati LQR",
+        "n_trials": 20,
+        "total_j_mean": 2998.900272058502,
+        "total_j_sd": 189.46587643231103,
+        "total_j_median": 2973.3499443476258,
+        "total_j_p10_p90": [
+          2772.081222050191,
+          3258.9223529728133
+        ],
+        "running_j_mean": 2566.5112846219845,
+        "state_cost_plus_terminal_mean": 2973.676278935711,
+        "state_cost_plus_terminal_sd": 188.96282246962903,
+        "terminal_cost_mean": 432.3889874365177,
+        "ise_state_mean": 847.0957638330643,
+        "applied_input_energy_mean": 315.29991403489566,
+        "applied_input_energy_sd": 11.70697741829104,
+        "sampled_control_energy_mean": 312.2875031346189,
+        "terminal_norm_mean": 6.000978247604243,
+        "min_coordinate": -2.758312225341797,
+        "negative_trajectories": 20,
+        "settled_count": 0
+      },
+      "local_linear": {
+        "label": "Local linear feedback (1-hop, zero bias)",
+        "n_trials": 20,
+        "total_j_mean": 3003.878834363268,
+        "total_j_sd": 191.55017798176561,
+        "total_j_median": 2977.4512231265817,
+        "total_j_p10_p90": [
+          2777.1042720103815,
+          3267.265999810871
+        ],
+        "running_j_mean": 2566.803264971926,
+        "state_cost_plus_terminal_mean": 2975.487198830158,
+        "state_cost_plus_terminal_sd": 191.0276768853291,
+        "terminal_cost_mean": 437.07556939134184,
+        "ise_state_mean": 846.1372098129386,
+        "applied_input_energy_mean": 354.89544416387747,
+        "applied_input_energy_sd": 12.208361533493136,
+        "sampled_control_energy_mean": 347.70968938462386,
+        "terminal_norm_mean": 6.033120700312002,
+        "min_coordinate": -3.698472499847412,
+        "negative_trajectories": 20,
+        "settled_count": 0
+      },
+      "local_affine": {
+        "label": "Local affine feedback (1-hop, with bias)",
+        "n_trials": 20,
+        "total_j_mean": 2989.4914162334203,
+        "total_j_sd": 191.8775889665334,
+        "total_j_median": 2962.3416473941197,
+        "total_j_p10_p90": [
+          2764.08950467459,
+          3254.0039903749885
+        ],
+        "running_j_mean": 2571.118322258492,
+        "state_cost_plus_terminal_mean": 2960.5087005846344,
+        "state_cost_plus_terminal_sd": 191.36789859107046,
+        "terminal_cost_mean": 418.37309397492874,
+        "ise_state_mean": 847.3785355365687,
+        "applied_input_energy_mean": 362.28394560981917,
+        "applied_input_energy_sd": 12.085105605727847,
+        "sampled_control_energy_mean": 355.1032178895456,
+        "terminal_norm_mean": 5.90239092125142,
+        "min_coordinate": -3.772789239883423,
+        "negative_trajectories": 20,
+        "settled_count": 0
+      },
+      "full_linear": {
+        "label": "Full-state linear feedback",
+        "n_trials": 20,
+        "total_j_mean": 2983.5775318118244,
+        "total_j_sd": 193.60760652767235,
+        "total_j_median": 2948.422413986119,
+        "total_j_p10_p90": [
+          2766.8534323763447,
+          3249.6841682669788
+        ],
+        "running_j_mean": 2639.006385772017,
+        "state_cost_plus_terminal_mean": 2950.3429963251574,
+        "state_cost_plus_terminal_sd": 193.0489119658541,
+        "terminal_cost_mean": 344.57114603980733,
+        "ise_state_mean": 868.5906167617835,
+        "applied_input_energy_mean": 415.43169358333,
+        "applied_input_energy_sd": 14.62060644930876,
+        "sampled_control_energy_mean": 408.2337788552038,
+        "terminal_norm_mean": 5.3557505069387314,
+        "min_coordinate": -4.840002059936523,
+        "negative_trajectories": 20,
+        "settled_count": 0
+      },
+      "self_only": {
+        "label": "Self-only neural controller",
+        "n_trials": 20,
+        "total_j_mean": 3183.3534318338766,
+        "total_j_sd": 201.61073527782528,
+        "total_j_median": 3149.868313351092,
+        "total_j_p10_p90": [
+          2946.7691447360894,
+          3458.2177687485196
+        ],
+        "running_j_mean": 2619.8838751237263,
+        "state_cost_plus_terminal_mean": 3162.180760022949,
+        "state_cost_plus_terminal_sd": 201.48644842872903,
+        "terminal_cost_mean": 563.4695567101509,
+        "ise_state_mean": 866.2370677709326,
+        "applied_input_energy_mean": 264.6583976366044,
+        "applied_input_energy_sd": 9.565563005935646,
+        "sampled_control_energy_mean": 257.6209613551914,
+        "terminal_norm_mean": 6.850180553405726,
+        "min_coordinate": -1.1235759258270264,
+        "negative_trajectories": 20,
+        "settled_count": 0
+      },
+      "gnn": {
+        "label": "1-hop GNN",
+        "n_trials": 20,
+        "total_j_mean": 2995.7838623646494,
+        "total_j_sd": 196.529533362502,
+        "total_j_median": 2964.3629312175126,
+        "total_j_p10_p90": [
+          2773.090706791465,
+          3269.5506693160946
+        ],
+        "running_j_mean": 2622.226831449718,
+        "state_cost_plus_terminal_mean": 2963.705694527529,
+        "state_cost_plus_terminal_sd": 195.99678172795808,
+        "terminal_cost_mean": 373.55703091493115,
+        "ise_state_mean": 863.3828878708658,
+        "applied_input_energy_mean": 400.977097964001,
+        "applied_input_energy_sd": 12.16924430995252,
+        "sampled_control_energy_mean": 393.812387846319,
+        "terminal_norm_mean": 5.5756453700813875,
+        "min_coordinate": -4.081526279449463,
+        "negative_trajectories": 20,
+        "settled_count": 0
+      }
+    },
+    "ood_negative": {
+      "uncontrolled": {
+        "label": "Uncontrolled cascade",
+        "n_trials": 20,
+        "total_j_mean": 244.78063408430125,
+        "total_j_sd": 25.76556349655827,
+        "total_j_median": 244.73363912007602,
+        "total_j_p10_p90": [
+          215.2315439269183,
+          277.721040018361
+        ],
+        "running_j_mean": 240.4828844260165,
+        "state_cost_plus_terminal_mean": 244.78063408430125,
+        "state_cost_plus_terminal_sd": 25.76556349655827,
+        "terminal_cost_mean": 4.297749658284718,
+        "ise_state_mean": 80.16096147533887,
+        "applied_input_energy_mean": 0.0,
+        "applied_input_energy_sd": 0.0,
+        "sampled_control_energy_mean": 0.0,
+        "terminal_norm_mean": 0.5979189495909193,
+        "min_coordinate": -2.9970767498016357,
+        "negative_trajectories": 20,
+        "settled_count": 20
+      },
+      "random_proportional": {
+        "label": "Random actuators + proportional",
+        "n_trials": 20,
+        "total_j_mean": 187.17005560790972,
+        "total_j_sd": 20.1877956600225,
+        "total_j_median": 183.91980184461144,
+        "total_j_p10_p90": [
+          168.18660693510157,
+          210.71742593252205
+        ],
+        "running_j_mean": 184.918418181955,
+        "state_cost_plus_terminal_mean": 184.58858910231461,
+        "state_cost_plus_terminal_sd": 20.037305891796603,
+        "terminal_cost_mean": 2.2516374259547205,
+        "ise_state_mean": 60.77898389211996,
+        "applied_input_energy_mean": 32.26833131993948,
+        "applied_input_energy_sd": 4.223977333431831,
+        "sampled_control_energy_mean": 29.173487893807692,
+        "terminal_norm_mean": 0.4326582848077819,
+        "min_coordinate": -2.9970767498016357,
+        "negative_trajectories": 20,
+        "settled_count": 20
+      },
+      "proportional": {
+        "label": "Greedy actuators + proportional",
+        "n_trials": 20,
+        "total_j_mean": 177.3950725803567,
+        "total_j_sd": 22.549908033980593,
+        "total_j_median": 180.667318167447,
+        "total_j_p10_p90": [
+          151.87294651289642,
+          197.1290813346654
+        ],
+        "running_j_mean": 176.0860548646048,
+        "state_cost_plus_terminal_mean": 175.16877326249963,
+        "state_cost_plus_terminal_sd": 22.626468043212945,
+        "terminal_cost_mean": 1.309017715751923,
+        "ise_state_mean": 57.9532518489159,
+        "applied_input_energy_mean": 27.82874147321353,
+        "applied_input_energy_sd": 4.946887950596626,
+        "sampled_control_energy_mean": 24.641316266389246,
+        "terminal_norm_mean": 0.32992467304532636,
+        "min_coordinate": -2.9970767498016357,
+        "negative_trajectories": 20,
+        "settled_count": 20
+      },
+      "care": {
+        "label": "Steady-state CARE-LQR",
+        "n_trials": 20,
+        "total_j_mean": 165.75328423849825,
+        "total_j_sd": 21.698051329998385,
+        "total_j_median": 168.93929569883048,
+        "total_j_p10_p90": [
+          141.13614966969294,
+          184.8501564785722
+        ],
+        "running_j_mean": 165.1538628499428,
+        "state_cost_plus_terminal_mean": 158.02497099382717,
+        "state_cost_plus_terminal_sd": 21.601768207401673,
+        "terminal_cost_mean": 0.5994213885554742,
+        "ise_state_mean": 52.47518320175724,
+        "applied_input_energy_mean": 96.60391555838848,
+        "applied_input_energy_sd": 7.165282472416392,
+        "sampled_control_energy_mean": 89.53648533682824,
+        "terminal_norm_mean": 0.22311382131376836,
+        "min_coordinate": -2.9970767498016357,
+        "negative_trajectories": 20,
+        "settled_count": 20
+      },
+      "finite_lqr": {
+        "label": "Finite-horizon Riccati LQR",
+        "n_trials": 20,
+        "total_j_mean": 166.20831639536425,
+        "total_j_sd": 21.77607150235096,
+        "total_j_median": 169.38847605242688,
+        "total_j_p10_p90": [
+          141.5256234244646,
+          185.36120796493273
+        ],
+        "running_j_mean": 165.67508795850912,
+        "state_cost_plus_terminal_mean": 158.38313559030487,
+        "state_cost_plus_terminal_sd": 21.672390624193323,
+        "terminal_cost_mean": 0.5332284368550908,
+        "ise_state_mean": 52.616635717816585,
+        "applied_input_energy_mean": 97.81476006324274,
+        "applied_input_energy_sd": 7.186847537944826,
+        "sampled_control_energy_mean": 90.7580310426933,
+        "terminal_norm_mean": 0.2104072166507082,
+        "min_coordinate": -2.9970767498016357,
+        "negative_trajectories": 20,
+        "settled_count": 20
+      },
+      "local_linear": {
+        "label": "Local linear feedback (1-hop, zero bias)",
+        "n_trials": 20,
+        "total_j_mean": 176.4494047847141,
+        "total_j_sd": 23.070547603730457,
+        "total_j_median": 178.64792895075152,
+        "total_j_p10_p90": [
+          152.14072388539626,
+          195.50574493378724
+        ],
+        "running_j_mean": 175.96127044370502,
+        "state_cost_plus_terminal_mean": 166.54936720061352,
+        "state_cost_plus_terminal_sd": 22.769622610935162,
+        "terminal_cost_mean": 0.4881343410091127,
+        "ise_state_mean": 55.35374428653479,
+        "applied_input_energy_mean": 123.75046980125782,
+        "applied_input_energy_sd": 8.976004384635086,
+        "sampled_control_energy_mean": 116.71075949099331,
+        "terminal_norm_mean": 0.2011854680804211,
+        "min_coordinate": -2.9970767498016357,
+        "negative_trajectories": 20,
+        "settled_count": 20
+      },
+      "local_affine": {
+        "label": "Local affine feedback (1-hop, with bias)",
+        "n_trials": 20,
+        "total_j_mean": 176.73643453010308,
+        "total_j_sd": 22.64974179900508,
+        "total_j_median": 179.23098571766917,
+        "total_j_p10_p90": [
+          152.2395781839115,
+          195.5646353548965
+        ],
+        "running_j_mean": 172.01539319049442,
+        "state_cost_plus_terminal_mean": 167.7238585068082,
+        "state_cost_plus_terminal_sd": 22.343597040435167,
+        "terminal_cost_mean": 4.721041339608664,
+        "ise_state_mean": 54.33427238906653,
+        "applied_input_energy_mean": 112.65720029118589,
+        "applied_input_energy_sd": 9.058732470529936,
+        "sampled_control_energy_mean": 105.69035737202071,
+        "terminal_norm_mean": 0.6272071274547997,
+        "min_coordinate": -2.9970767498016357,
+        "negative_trajectories": 20,
+        "settled_count": 20
+      },
+      "full_linear": {
+        "label": "Full-state linear feedback",
+        "n_trials": 20,
+        "total_j_mean": 193.4905635764034,
+        "total_j_sd": 26.05498488709153,
+        "total_j_median": 195.76430947736935,
+        "total_j_p10_p90": [
+          165.99466856386493,
+          214.0467262269013
+        ],
+        "running_j_mean": 193.01001252339103,
+        "state_cost_plus_terminal_mean": 181.7025492696064,
+        "state_cost_plus_terminal_sd": 25.489922100454603,
+        "terminal_cost_mean": 0.4805510530123172,
+        "ise_state_mean": 60.40733273886468,
+        "applied_input_energy_mean": 147.35017883496224,
+        "applied_input_energy_sd": 12.601837318727714,
+        "sampled_control_energy_mean": 140.18586921934923,
+        "terminal_norm_mean": 0.19850252408304705,
+        "min_coordinate": -2.9970767498016357,
+        "negative_trajectories": 20,
+        "settled_count": 20
+      },
+      "self_only": {
+        "label": "Self-only neural controller",
+        "n_trials": 20,
+        "total_j_mean": 410.1168093235316,
+        "total_j_sd": 25.31175334793121,
+        "total_j_median": 410.8640729641552,
+        "total_j_p10_p90": [
+          384.3269353269802,
+          429.82085029189534
+        ],
+        "running_j_mean": 296.39755269652085,
+        "state_cost_plus_terminal_mean": 405.3813589415233,
+        "state_cost_plus_terminal_sd": 25.469484166528613,
+        "terminal_cost_mean": 113.71925662701074,
+        "ise_state_mean": 97.22070077150418,
+        "applied_input_energy_mean": 59.19312977510289,
+        "applied_input_energy_sd": 6.647244211226936,
+        "sampled_control_energy_mean": 54.088595658098164,
+        "terminal_norm_mean": 3.0783830507353533,
+        "min_coordinate": -2.9970767498016357,
+        "negative_trajectories": 20,
+        "settled_count": 0
+      },
+      "gnn": {
+        "label": "1-hop GNN",
+        "n_trials": 20,
+        "total_j_mean": 172.79608084973106,
+        "total_j_sd": 22.414011086591437,
+        "total_j_median": 175.86045313232927,
+        "total_j_p10_p90": [
+          147.73043034938172,
+          192.02956603113552
+        ],
+        "running_j_mean": 171.04328656927558,
+        "state_cost_plus_terminal_mean": 167.76532357770984,
+        "state_cost_plus_terminal_sd": 22.527267647302935,
+        "terminal_cost_mean": 1.752794280455511,
+        "ise_state_mean": 55.33750976575145,
+        "applied_input_energy_mean": 62.8844659002652,
+        "applied_input_energy_sd": 7.802754384386275,
+        "sampled_control_energy_mean": 55.743446793360064,
+        "terminal_norm_mean": 0.38176152155407406,
+        "min_coordinate": -2.9970767498016357,
+        "negative_trajectories": 20,
+        "settled_count": 20
+      }
+    },
+    "ood_mixed_sign": {
+      "uncontrolled": {
+        "label": "Uncontrolled cascade",
+        "n_trials": 20,
+        "total_j_mean": 852.0883385065281,
+        "total_j_sd": 428.4559343914235,
+        "total_j_median": 721.4358366059216,
+        "total_j_p10_p90": [
+          317.28245001657046,
+          1414.7448411605765
+        ],
+        "running_j_mean": 396.9365046029342,
+        "state_cost_plus_terminal_mean": 852.0883385065281,
+        "state_cost_plus_terminal_sd": 428.4559343914235,
+        "terminal_cost_mean": 455.1518339035939,
+        "ise_state_mean": 132.31216820097808,
+        "applied_input_energy_mean": 0.0,
+        "applied_input_energy_sd": 0.0,
+        "sampled_control_energy_mean": 0.0,
+        "terminal_norm_mean": 5.847709089038103,
+        "min_coordinate": -2.985257863998413,
+        "negative_trajectories": 20,
+        "settled_count": 0
+      },
+      "random_proportional": {
+        "label": "Random actuators + proportional",
+        "n_trials": 20,
+        "total_j_mean": 519.0867667547013,
+        "total_j_sd": 258.9429740227477,
+        "total_j_median": 506.1246484640228,
+        "total_j_p10_p90": [
+          185.96132656196576,
+          847.6478083389355
+        ],
+        "running_j_mean": 268.4606567596792,
+        "state_cost_plus_terminal_mean": 517.3694821904973,
+        "state_cost_plus_terminal_sd": 258.83882062055693,
+        "terminal_cost_mean": 250.62610999502212,
+        "ise_state_mean": 88.91445739849173,
+        "applied_input_energy_mean": 21.46605705255002,
+        "applied_input_energy_sd": 8.302250283037953,
+        "sampled_control_energy_mean": 19.559693193671052,
+        "terminal_norm_mean": 4.2619582768016455,
+        "min_coordinate": -2.985257863998413,
+        "negative_trajectories": 20,
+        "settled_count": 1
+      },
+      "proportional": {
+        "label": "Greedy actuators + proportional",
+        "n_trials": 20,
+        "total_j_mean": 283.8138458424733,
+        "total_j_sd": 176.75508040044255,
+        "total_j_median": 258.07807705409977,
+        "total_j_p10_p90": [
+          114.5983530790936,
+          625.7656697051481
+        ],
+        "running_j_mean": 186.74879110943772,
+        "state_cost_plus_terminal_mean": 282.04909420362526,
+        "state_cost_plus_terminal_sd": 176.67038024077831,
+        "terminal_cost_mean": 97.0650547330356,
+        "ise_state_mean": 61.66134649019657,
+        "applied_input_energy_mean": 22.05939548560071,
+        "applied_input_energy_sd": 6.813727120755061,
+        "sampled_control_energy_mean": 19.89465366529228,
+        "terminal_norm_mean": 2.5264698777880703,
+        "min_coordinate": -2.985257863998413,
+        "negative_trajectories": 20,
+        "settled_count": 4
+      },
+      "care": {
+        "label": "Steady-state CARE-LQR",
+        "n_trials": 20,
+        "total_j_mean": 216.0949563862518,
+        "total_j_sd": 117.79319162027532,
+        "total_j_median": 194.03886283383721,
+        "total_j_p10_p90": [
+          99.90939704981102,
+          396.19215091401037
+        ],
+        "running_j_mean": 159.92590715202488,
+        "state_cost_plus_terminal_mean": 212.52218314429402,
+        "state_cost_plus_terminal_sd": 117.58361727835513,
+        "terminal_cost_mean": 56.1690492342269,
+        "ise_state_mean": 52.11771130335571,
+        "applied_input_energy_mean": 44.65966552447186,
+        "applied_input_energy_sd": 13.565502190757696,
+        "sampled_control_energy_mean": 40.083810601670436,
+        "terminal_norm_mean": 1.905086948419121,
+        "min_coordinate": -2.985257863998413,
+        "negative_trajectories": 20,
+        "settled_count": 7
+      },
+      "finite_lqr": {
+        "label": "Finite-horizon Riccati LQR",
+        "n_trials": 20,
+        "total_j_mean": 209.63713970311875,
+        "total_j_sd": 112.09940806097195,
+        "total_j_median": 187.67475283677925,
+        "total_j_p10_p90": [
+          99.68842409037502,
+          379.1837457723103
+        ],
+        "running_j_mean": 159.60267706686324,
+        "state_cost_plus_terminal_mean": 205.92978127056077,
+        "state_cost_plus_terminal_sd": 111.78088674676566,
+        "terminal_cost_mean": 50.03446263625554,
+        "ise_state_mean": 51.96510621143509,
+        "applied_input_energy_mean": 46.34198040697488,
+        "applied_input_energy_sd": 13.929655968496439,
+        "sampled_control_energy_mean": 42.91739477056571,
+        "terminal_norm_mean": 1.7889039951882837,
+        "min_coordinate": -2.985257863998413,
+        "negative_trajectories": 20,
+        "settled_count": 7
+      },
+      "local_linear": {
+        "label": "Local linear feedback (1-hop, zero bias)",
+        "n_trials": 20,
+        "total_j_mean": 208.6968275547034,
+        "total_j_sd": 111.04099864521484,
+        "total_j_median": 175.53231591763117,
+        "total_j_p10_p90": [
+          103.62158763404452,
+          362.34769253205206
+        ],
+        "running_j_mean": 160.44162413193425,
+        "state_cost_plus_terminal_mean": 204.7840717166784,
+        "state_cost_plus_terminal_sd": 110.65475179423373,
+        "terminal_cost_mean": 48.255203422769114,
+        "ise_state_mean": 52.1762894313031,
+        "applied_input_energy_mean": 48.90944797531243,
+        "applied_input_energy_sd": 16.422802075131028,
+        "sampled_control_energy_mean": 44.8136811507766,
+        "terminal_norm_mean": 1.724475523960216,
+        "min_coordinate": -2.985257863998413,
+        "negative_trajectories": 20,
+        "settled_count": 11
+      },
+      "local_affine": {
+        "label": "Local affine feedback (1-hop, with bias)",
+        "n_trials": 20,
+        "total_j_mean": 200.34936847033367,
+        "total_j_sd": 103.50216846366233,
+        "total_j_median": 171.17307905454894,
+        "total_j_p10_p90": [
+          106.02641928351771,
+          348.93590276534536
+        ],
+        "running_j_mean": 158.3412370966841,
+        "state_cost_plus_terminal_mean": 196.14910839879389,
+        "state_cost_plus_terminal_sd": 102.96455764004234,
+        "terminal_cost_mean": 42.0081313736496,
+        "ise_state_mean": 51.380325675048105,
+        "applied_input_energy_mean": 52.503250894246854,
+        "applied_input_energy_sd": 18.74033025820864,
+        "sampled_control_energy_mean": 48.215724096373094,
+        "terminal_norm_mean": 1.6282381273210649,
+        "min_coordinate": -2.985257863998413,
+        "negative_trajectories": 20,
+        "settled_count": 11
+      },
+      "full_linear": {
+        "label": "Full-state linear feedback",
+        "n_trials": 20,
+        "total_j_mean": 203.95764084343676,
+        "total_j_sd": 96.34600229123856,
+        "total_j_median": 187.9932710449504,
+        "total_j_p10_p90": [
+          109.31103602907484,
+          335.35285072363354
+        ],
+        "running_j_mean": 162.6634281450137,
+        "state_cost_plus_terminal_mean": 199.50635700455604,
+        "state_cost_plus_terminal_sd": 95.7113493224848,
+        "terminal_cost_mean": 41.294212698423024,
+        "ise_state_mean": 52.73738143537768,
+        "applied_input_energy_mean": 55.64104798600895,
+        "applied_input_energy_sd": 19.123466324651492,
+        "sampled_control_energy_mean": 51.00450589667232,
+        "terminal_norm_mean": 1.6383487868523487,
+        "min_coordinate": -2.985257863998413,
+        "negative_trajectories": 20,
+        "settled_count": 9
+      },
+      "self_only": {
+        "label": "Self-only neural controller",
+        "n_trials": 20,
+        "total_j_mean": 322.6561581817656,
+        "total_j_sd": 79.61159375418691,
+        "total_j_median": 299.1654911143162,
+        "total_j_p10_p90": [
+          244.20799041821724,
+          432.0532669203664
+        ],
+        "running_j_mean": 211.89795088761943,
+        "state_cost_plus_terminal_mean": 315.1428984923367,
+        "state_cost_plus_terminal_sd": 79.49205401598391,
+        "terminal_cost_mean": 110.75820729414609,
+        "ise_state_mean": 68.12823039939687,
+        "applied_input_energy_mean": 93.91574611786052,
+        "applied_input_energy_sd": 19.720420058228907,
+        "sampled_control_energy_mean": 87.91445000741878,
+        "terminal_norm_mean": 3.01264524750265,
+        "min_coordinate": -2.985257863998413,
+        "negative_trajectories": 20,
+        "settled_count": 0
+      },
+      "gnn": {
+        "label": "1-hop GNN",
+        "n_trials": 20,
+        "total_j_mean": 208.55708634085414,
+        "total_j_sd": 101.59059340590137,
+        "total_j_median": 185.55131207330243,
+        "total_j_p10_p90": [
+          108.78791884639092,
+          348.41763496749735
+        ],
+        "running_j_mean": 169.23890128275227,
+        "state_cost_plus_terminal_mean": 204.15767196062816,
+        "state_cost_plus_terminal_sd": 100.6854068096613,
+        "terminal_cost_mean": 39.31818505810186,
+        "ise_state_mean": 54.94649563417543,
+        "applied_input_energy_mean": 54.992679752824344,
+        "applied_input_energy_sd": 25.830654322822696,
+        "sampled_control_energy_mean": 50.326687032614124,
+        "terminal_norm_mean": 1.4911494140869705,
+        "min_coordinate": -2.9992761611938477,
+        "negative_trajectories": 20,
+        "settled_count": 11
+      }
+    }
+  },
+  "long_horizon_T20": {
+    "initial_states_split": "original_10",
+    "horizon": 20.0,
+    "steps": 400,
+    "policies": {
+      "uncontrolled": {
+        "mean_norm_t4": 10.7907133102417,
+        "mean_norm_t10": 10.578100204467773,
+        "mean_norm_t20": 10.551373481750488,
+        "max_norm_t20": 10.551884651184082,
+        "mean_total_j": 8126.84430701418,
+        "mean_applied_input_energy": 0.0,
+        "min_coordinate": 1.0021430253982544,
+        "settled_count": 0,
+        "n_trials": 10,
+        "diverged_count": 0
+      },
+      "random_proportional": {
+        "mean_norm_t4": 8.244816780090332,
+        "mean_norm_t10": 7.95407247543335,
+        "mean_norm_t20": 7.916092872619629,
+        "max_norm_t20": 7.917422771453857,
+        "mean_total_j": 4726.187707853139,
+        "mean_applied_input_energy": 118.655894088822,
+        "min_coordinate": 8.301088357294449e-28,
+        "settled_count": 0,
+        "n_trials": 10,
+        "diverged_count": 0
+      },
+      "proportional": {
+        "mean_norm_t4": 6.637853145599365,
+        "mean_norm_t10": 4.843951225280762,
+        "mean_norm_t20": 3.269519090652466,
+        "max_norm_t20": 3.3189823627471924,
+        "mean_total_j": 1955.9362924863847,
+        "mean_applied_input_energy": 34.44654925215783,
+        "min_coordinate": 7.689179487951306e-28,
+        "settled_count": 0,
+        "n_trials": 10,
+        "diverged_count": 0
+      },
+      "care": {
+        "mean_norm_t4": 4.954401969909668,
+        "mean_norm_t10": 3.2457973957061768,
+        "mean_norm_t20": 1.5851027965545654,
+        "max_norm_t20": 1.6600775718688965,
+        "mean_total_j": 1089.458805523475,
+        "mean_applied_input_energy": 118.02202930958303,
+        "min_coordinate": -1.4657808542251587,
+        "settled_count": 4,
+        "n_trials": 10,
+        "diverged_count": 0
+      },
+      "finite_lqr": {
+        "mean_norm_t4": 4.954401969909668,
+        "mean_norm_t10": 3.2457969188690186,
+        "mean_norm_t20": 1.5646274089813232,
+        "max_norm_t20": 1.637433648109436,
+        "mean_total_j": 1088.5169537600727,
+        "mean_applied_input_energy": 118.10156210967259,
+        "min_coordinate": -1.4657808542251587,
+        "settled_count": 5,
+        "n_trials": 10,
+        "diverged_count": 0
+      },
+      "local_linear": {
+        "mean_norm_t4": 4.617159366607666,
+        "mean_norm_t10": 3.1203432083129883,
+        "mean_norm_t20": 1.6038951873779297,
+        "max_norm_t20": 1.7216306924819946,
+        "mean_total_j": 1036.6310760263955,
+        "mean_applied_input_energy": 155.16196310765494,
+        "min_coordinate": -2.5191566944122314,
+        "settled_count": 3,
+        "n_trials": 10,
+        "diverged_count": 0
+      },
+      "local_affine": {
+        "mean_norm_t4": 4.428363800048828,
+        "mean_norm_t10": 2.690100908279419,
+        "mean_norm_t20": 0.9549034237861633,
+        "max_norm_t20": 0.9987465739250183,
+        "mean_total_j": 894.5885047990512,
+        "mean_applied_input_energy": 167.80182058794557,
+        "min_coordinate": -2.6535871028900146,
+        "settled_count": 10,
+        "n_trials": 10,
+        "diverged_count": 0
+      },
+      "full_linear": {
+        "mean_norm_t4": 3.993595600128174,
+        "mean_norm_t10": 2.7158396244049072,
+        "mean_norm_t20": 1.1984891891479492,
+        "max_norm_t20": 1.4572217464447021,
+        "mean_total_j": 918.2569124642087,
+        "mean_applied_input_energy": 189.6732677025821,
+        "min_coordinate": -3.3027422428131104,
+        "settled_count": 10,
+        "n_trials": 10,
+        "diverged_count": 0
+      },
+      "self_only": {
+        "mean_norm_t4": 5.002129077911377,
+        "mean_norm_t10": 3.074376106262207,
+        "mean_norm_t20": 2.660278797149658,
+        "max_norm_t20": 2.6603808403015137,
+        "mean_total_j": 1196.597850535057,
+        "mean_applied_input_energy": 249.50104072975873,
+        "min_coordinate": -1.1235759258270264,
+        "settled_count": 0,
+        "n_trials": 10,
+        "diverged_count": 0
+      },
+      "gnn": {
+        "mean_norm_t4": 3.946164608001709,
+        "mean_norm_t10": 2.7504982948303223,
+        "mean_norm_t20": 1.150346040725708,
+        "max_norm_t20": 1.4321353435516357,
+        "mean_total_j": 920.8639416765005,
+        "mean_applied_input_energy": 197.88945431653912,
+        "min_coordinate": -2.996884822845459,
+        "settled_count": 10,
+        "n_trials": 10,
+        "diverged_count": 0
       }
     }
   },
@@ -577,31 +1787,61 @@
           "contrast_id": "gnn_minus_local_linear",
           "policy_a": "gnn",
           "policy_b": "local_linear",
-          "description": "1-hop GNN minus Local linear feedback (identical 1-hop observation mask)",
+          "description": "1-hop GNN minus Local linear feedback (identical 1-hop observation mask, zero bias)",
           "metric": "total_j",
           "n_trials": 80,
-          "mean_a": 668.4874472746881,
-          "mean_b": 689.2888814327152,
-          "mean_diff": -20.80143415802715,
-          "pct_diff_vs_b": -3.017810778376479,
+          "mean_a": 809.8518600659966,
+          "mean_b": 865.2198717453418,
+          "mean_diff": -55.368011679345116,
+          "pct_diff_vs_b": -6.399299587011965,
           "bootstrap_95ci": [
-            -21.272335897823123,
-            -20.34011134876099
+            -56.28971417414573,
+            -54.428067690280145
           ],
-          "median_diff": -20.668823728282916,
+          "median_diff": -55.87583845041274,
           "iqr_diff": [
-            -22.36045618608233,
-            -19.565973610581523
+            -58.36297595877346,
+            -52.428158210114674
           ],
-          "min_diff": -26.40600707967917,
-          "max_diff": -16.33345994188869,
+          "min_diff": -67.82905747277107,
+          "max_diff": -44.327113054891015,
           "a_lower_count": 80,
           "a_higher_count": 0,
           "win_fraction_a_lower": "80/80",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 7.849526548031477e-15,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 4.7097159288188865e-14
+          "wilcoxon_p_raw": 1.6543612251060553e-24,
+          "wilcoxon_p_holm": 1.1580528575742387e-23
+        },
+        {
+          "contrast_id": "gnn_minus_local_affine",
+          "policy_a": "gnn",
+          "policy_b": "local_affine",
+          "description": "1-hop GNN minus Local affine feedback (isolates nonlinear 1-hop message passing beyond bias)",
+          "metric": "total_j",
+          "n_trials": 80,
+          "mean_a": 809.8518600659966,
+          "mean_b": 842.9308361137546,
+          "mean_diff": -33.078976047758005,
+          "pct_diff_vs_b": -3.9242811664436434,
+          "bootstrap_95ci": [
+            -33.84097400959927,
+            -32.29501079427431
+          ],
+          "median_diff": -33.362323564716746,
+          "iqr_diff": [
+            -35.7675992152916,
+            -30.62878319439548
+          ],
+          "min_diff": -42.11492899805387,
+          "max_diff": -25.099853506913973,
+          "a_lower_count": 80,
+          "a_higher_count": 0,
+          "win_fraction_a_lower": "80/80",
+          "wilcoxon_method": "exact",
+          "wilcoxon_statistic": 0.0,
+          "wilcoxon_p_raw": 1.6543612251060553e-24,
+          "wilcoxon_p_holm": 1.1580528575742387e-23
         },
         {
           "contrast_id": "full_linear_minus_gnn",
@@ -610,28 +1850,28 @@
           "description": "Full-state linear feedback minus 1-hop GNN (cost of restricting 28-node state to 1-hop neighborhood)",
           "metric": "total_j",
           "n_trials": 80,
-          "mean_a": 663.4243685618563,
-          "mean_b": 668.4874472746881,
-          "mean_diff": -5.063078712831711,
-          "pct_diff_vs_b": -0.7573932365481265,
+          "mean_a": 810.8782368443688,
+          "mean_b": 809.8518600659966,
+          "mean_diff": 1.0263767783721818,
+          "pct_diff_vs_b": 0.12673636117703552,
           "bootstrap_95ci": [
-            -5.523139603062035,
-            -4.626079440094242
+            0.7524985284627494,
+            1.3025426661787676
           ],
-          "median_diff": -5.014053656525277,
+          "median_diff": 1.0672713008513597,
           "iqr_diff": [
-            -6.261198930856409,
-            -3.9155726214299307
+            0.2724633261188103,
+            1.9590522138098834
           ],
-          "min_diff": -13.386188159689823,
-          "max_diff": -0.3199915007594427,
-          "a_lower_count": 80,
-          "a_higher_count": 0,
-          "win_fraction_a_lower": "80/80",
-          "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 7.849526548031477e-15,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 4.7097159288188865e-14
+          "min_diff": -2.2577317753888337,
+          "max_diff": 3.5324551686546783,
+          "a_lower_count": 18,
+          "a_higher_count": 62,
+          "win_fraction_a_lower": "18/80",
+          "wilcoxon_method": "exact",
+          "wilcoxon_statistic": 418.0,
+          "wilcoxon_p_raw": 5.661179712811356e-10,
+          "wilcoxon_p_holm": 5.661179712811356e-10
         },
         {
           "contrast_id": "gnn_minus_finite_lqr",
@@ -640,28 +1880,28 @@
           "description": "1-hop GNN minus Finite-horizon Riccati LQR",
           "metric": "total_j",
           "n_trials": 80,
-          "mean_a": 668.4874472746881,
-          "mean_b": 737.7762473644907,
-          "mean_diff": -69.28880008980266,
-          "pct_diff_vs_b": -9.391573710500774,
+          "mean_a": 809.8518600659966,
+          "mean_b": 885.7199589018685,
+          "mean_diff": -75.86809883587179,
+          "pct_diff_vs_b": -8.56569822926136,
           "bootstrap_95ci": [
-            -70.21211763666764,
-            -68.38225848760497
+            -77.09956362083972,
+            -74.65460667484618
           ],
-          "median_diff": -69.37933170955114,
+          "median_diff": -75.70011638421062,
           "iqr_diff": [
-            -71.5280116669432,
-            -66.60822675238188
+            -78.94951067025528,
+            -72.44111642450741
           ],
-          "min_diff": -84.30502450478878,
-          "max_diff": -61.85861950437493,
+          "min_diff": -93.2382323720301,
+          "max_diff": -65.69075768364269,
           "a_lower_count": 80,
           "a_higher_count": 0,
           "win_fraction_a_lower": "80/80",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 7.849526548031477e-15,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 4.7097159288188865e-14
+          "wilcoxon_p_raw": 1.6543612251060553e-24,
+          "wilcoxon_p_holm": 1.1580528575742387e-23
         },
         {
           "contrast_id": "gnn_minus_care",
@@ -670,28 +1910,28 @@
           "description": "1-hop GNN minus Steady-state CARE-LQR",
           "metric": "total_j",
           "n_trials": 80,
-          "mean_a": 668.4874472746881,
-          "mean_b": 778.139386676947,
-          "mean_diff": -109.65193940225898,
-          "pct_diff_vs_b": -14.091554968130945,
+          "mean_a": 809.8518600659966,
+          "mean_b": 921.9576321104985,
+          "mean_diff": -112.10577204450188,
+          "pct_diff_vs_b": -12.159536202100204,
           "bootstrap_95ci": [
-            -111.07703321263932,
-            -108.22930694088305
+            -113.6885406339591,
+            -110.5100569201414
           ],
-          "median_diff": -110.5364817809118,
+          "median_diff": -112.469202418213,
           "iqr_diff": [
-            -113.93920132690488,
-            -104.9611227327114
+            -115.94635667013148,
+            -107.21603242306156
           ],
-          "min_diff": -125.75249482550976,
-          "max_diff": -95.89609988948564,
+          "min_diff": -131.69011997373968,
+          "max_diff": -94.81558364465332,
           "a_lower_count": 80,
           "a_higher_count": 0,
           "win_fraction_a_lower": "80/80",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 7.849526548031477e-15,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 4.7097159288188865e-14
+          "wilcoxon_p_raw": 1.6543612251060553e-24,
+          "wilcoxon_p_holm": 1.1580528575742387e-23
         },
         {
           "contrast_id": "gnn_minus_self_only",
@@ -700,28 +1940,28 @@
           "description": "1-hop GNN minus Self-only neural controller (isolates 1-hop neighbor message passing)",
           "metric": "total_j",
           "n_trials": 80,
-          "mean_a": 668.4874472746881,
-          "mean_b": 1191.4664878371104,
-          "mean_diff": -522.9790405624224,
-          "pct_diff_vs_b": -43.89372642043799,
+          "mean_a": 809.8518600659966,
+          "mean_b": 939.468042234538,
+          "mean_diff": -129.61618216854157,
+          "pct_diff_vs_b": -13.796763310888963,
           "bootstrap_95ci": [
-            -540.2684243810334,
-            -504.2885991384988
+            -131.12470614285223,
+            -128.03864530847875
           ],
-          "median_diff": -557.6150010744497,
+          "median_diff": -129.80764004276705,
           "iqr_diff": [
-            -569.7026047641804,
-            -510.7897642058761
+            -133.54915580548894,
+            -125.16516883405595
           ],
-          "min_diff": -595.6413530338934,
-          "max_diff": -213.7974804072578,
+          "min_diff": -145.37148170708906,
+          "max_diff": -107.98346500159369,
           "a_lower_count": 80,
           "a_higher_count": 0,
           "win_fraction_a_lower": "80/80",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 7.849526548031477e-15,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 4.7097159288188865e-14
+          "wilcoxon_p_raw": 1.6543612251060553e-24,
+          "wilcoxon_p_holm": 1.1580528575742387e-23
         },
         {
           "contrast_id": "proportional_minus_random_proportional",
@@ -730,28 +1970,28 @@
           "description": "Greedy actuators + proportional minus Random actuators + proportional (8-actuator placement contrast)",
           "metric": "total_j",
           "n_trials": 80,
-          "mean_a": 1225.0764868345898,
-          "mean_b": 1782.3451514804924,
-          "mean_diff": -557.2686646459026,
-          "pct_diff_vs_b": -31.266035323349765,
+          "mean_a": 1340.991466169491,
+          "mean_b": 1782.5830483900627,
+          "mean_diff": -441.59158222057175,
+          "pct_diff_vs_b": -24.772567124959174,
           "bootstrap_95ci": [
-            -567.8930658318047,
-            -546.6304479750456
+            -453.33977004114337,
+            -430.1469438751272
           ],
-          "median_diff": -561.6462476827777,
+          "median_diff": -438.6070528275403,
           "iqr_diff": [
-            -582.3417558341357,
-            -527.6408609876709
+            -466.7866686345739,
+            -414.946544917152
           ],
-          "min_diff": -681.9647564815682,
-          "max_diff": -444.857139128306,
+          "min_diff": -584.5223479019585,
+          "max_diff": -339.97516523227387,
           "a_lower_count": 80,
           "a_higher_count": 0,
           "win_fraction_a_lower": "80/80",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 7.849526548031477e-15,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 4.7097159288188865e-14
+          "wilcoxon_p_raw": 1.6543612251060553e-24,
+          "wilcoxon_p_holm": 1.1580528575742387e-23
         }
       ],
       "applied_input_energy": [
@@ -759,31 +1999,61 @@
           "contrast_id": "gnn_minus_local_linear",
           "policy_a": "gnn",
           "policy_b": "local_linear",
-          "description": "1-hop GNN minus Local linear feedback (identical 1-hop observation mask)",
+          "description": "1-hop GNN minus Local linear feedback (identical 1-hop observation mask, zero bias)",
           "metric": "applied_input_energy",
           "n_trials": 80,
-          "mean_a": 234.80964156170404,
-          "mean_b": 198.86047890159253,
-          "mean_diff": 35.94916266011148,
-          "pct_diff_vs_b": 18.077580250574158,
+          "mean_a": 205.03372602397363,
+          "mean_b": 161.02663208120347,
+          "mean_diff": 44.00709394277013,
+          "pct_diff_vs_b": 27.32907803758696,
           "bootstrap_95ci": [
-            35.3991042168218,
-            36.51840991576926
+            43.84023637625187,
+            44.1719490828541
           ],
-          "median_diff": 35.779604778573315,
+          "median_diff": 44.06046881969199,
           "iqr_diff": [
-            34.07601332812577,
-            37.63928532869908
+            43.47990220676398,
+            44.574137267188135
           ],
-          "min_diff": 30.752149743648374,
-          "max_diff": 43.481382115701706,
+          "min_diff": 42.198229132714204,
+          "max_diff": 45.300975158322075,
           "a_lower_count": 0,
           "a_higher_count": 80,
           "win_fraction_a_lower": "0/80",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 7.849526548031477e-15,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 4.7097159288188865e-14
+          "wilcoxon_p_raw": 1.6543612251060553e-24,
+          "wilcoxon_p_holm": 1.1580528575742387e-23
+        },
+        {
+          "contrast_id": "gnn_minus_local_affine",
+          "policy_a": "gnn",
+          "policy_b": "local_affine",
+          "description": "1-hop GNN minus Local affine feedback (isolates nonlinear 1-hop message passing beyond bias)",
+          "metric": "applied_input_energy",
+          "n_trials": 80,
+          "mean_a": 205.03372602397363,
+          "mean_b": 172.22470244985,
+          "mean_diff": 32.80902357412359,
+          "pct_diff_vs_b": 19.050126437975546,
+          "bootstrap_95ci": [
+            32.618130406925594,
+            32.9945092016375
+          ],
+          "median_diff": 32.84551490856056,
+          "iqr_diff": [
+            32.32964666474026,
+            33.34286871749183
+          ],
+          "min_diff": 30.62254077946156,
+          "max_diff": 34.5671660902876,
+          "a_lower_count": 0,
+          "a_higher_count": 80,
+          "win_fraction_a_lower": "0/80",
+          "wilcoxon_method": "exact",
+          "wilcoxon_statistic": 0.0,
+          "wilcoxon_p_raw": 1.6543612251060553e-24,
+          "wilcoxon_p_holm": 1.1580528575742387e-23
         },
         {
           "contrast_id": "full_linear_minus_gnn",
@@ -792,28 +2062,28 @@
           "description": "Full-state linear feedback minus 1-hop GNN (cost of restricting 28-node state to 1-hop neighborhood)",
           "metric": "applied_input_energy",
           "n_trials": 80,
-          "mean_a": 210.69188116817523,
-          "mean_b": 234.80964156170404,
-          "mean_diff": -24.117760393528755,
-          "pct_diff_vs_b": -10.271196801427344,
+          "mean_a": 198.71107218650872,
+          "mean_b": 205.03372602397363,
+          "mean_diff": -6.322653837464879,
+          "pct_diff_vs_b": -3.083714060156913,
           "bootstrap_95ci": [
-            -25.582078160345485,
-            -22.61250525638041
+            -7.6666578657279185,
+            -4.989349323195212
           ],
-          "median_diff": -24.97887870748447,
+          "median_diff": -5.3698668736571875,
           "iqr_diff": [
-            -28.372538255201263,
-            -19.113811697869643
+            -10.60085024844259,
+            -1.9514826055117211
           ],
-          "min_diff": -42.92625316991692,
-          "max_diff": -8.776986266822746,
-          "a_lower_count": 80,
-          "a_higher_count": 0,
-          "win_fraction_a_lower": "80/80",
-          "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 7.849526548031477e-15,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 4.7097159288188865e-14
+          "min_diff": -23.389196886482893,
+          "max_diff": 6.22738540378279,
+          "a_lower_count": 68,
+          "a_higher_count": 12,
+          "win_fraction_a_lower": "68/80",
+          "wilcoxon_method": "exact",
+          "wilcoxon_statistic": 233.0,
+          "wilcoxon_p_raw": 8.987379045360677e-14,
+          "wilcoxon_p_holm": 8.987379045360677e-14
         },
         {
           "contrast_id": "gnn_minus_finite_lqr",
@@ -822,28 +2092,28 @@
           "description": "1-hop GNN minus Finite-horizon Riccati LQR",
           "metric": "applied_input_energy",
           "n_trials": 80,
-          "mean_a": 234.80964156170404,
-          "mean_b": 149.132111398816,
-          "mean_diff": 85.677530162888,
-          "pct_diff_vs_b": 57.45075916867105,
+          "mean_a": 205.03372602397363,
+          "mean_b": 133.30291173816303,
+          "mean_diff": 71.73081428581057,
+          "pct_diff_vs_b": 53.81038819820084,
           "bootstrap_95ci": [
-            85.35066700962533,
-            86.00788123308276
+            71.139114034157,
+            72.30744589182122
           ],
-          "median_diff": 85.42156390402111,
+          "median_diff": 71.40532365147212,
           "iqr_diff": [
-            84.50897829402041,
-            86.89218725201656
+            70.05701827968866,
+            73.52285048583535
           ],
-          "min_diff": 82.78697210548825,
-          "max_diff": 89.35462890972087,
+          "min_diff": 64.18736879044431,
+          "max_diff": 76.9236097256811,
           "a_lower_count": 0,
           "a_higher_count": 80,
           "win_fraction_a_lower": "0/80",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 7.849526548031477e-15,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 4.7097159288188865e-14
+          "wilcoxon_p_raw": 1.6543612251060553e-24,
+          "wilcoxon_p_holm": 1.1580528575742387e-23
         },
         {
           "contrast_id": "gnn_minus_care",
@@ -852,28 +2122,28 @@
           "description": "1-hop GNN minus Steady-state CARE-LQR",
           "metric": "applied_input_energy",
           "n_trials": 80,
-          "mean_a": 234.80964156170404,
-          "mean_b": 133.27762841274807,
-          "mean_diff": 101.53201314895594,
-          "pct_diff_vs_b": 76.18083721787201,
+          "mean_a": 205.03372602397363,
+          "mean_b": 123.19423475123499,
+          "mean_diff": 81.83949127273861,
+          "pct_diff_vs_b": 66.43126720823939,
           "bootstrap_95ci": [
-            101.10956331936045,
-            101.9425656081429
+            81.11897308335412,
+            82.52092926119514
           ],
-          "median_diff": 101.62273838174653,
+          "median_diff": 81.47912311848026,
           "iqr_diff": [
-            100.1994074828956,
-            102.57747741956696
+            80.02671007247324,
+            83.85669112424463
           ],
-          "min_diff": 97.20579478811845,
-          "max_diff": 105.83190420902685,
+          "min_diff": 71.69611267165872,
+          "max_diff": 88.06307424790742,
           "a_lower_count": 0,
           "a_higher_count": 80,
           "win_fraction_a_lower": "0/80",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 7.849526548031477e-15,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 4.7097159288188865e-14
+          "wilcoxon_p_raw": 1.6543612251060553e-24,
+          "wilcoxon_p_holm": 1.1580528575742387e-23
         },
         {
           "contrast_id": "gnn_minus_self_only",
@@ -882,28 +2152,28 @@
           "description": "1-hop GNN minus Self-only neural controller (isolates 1-hop neighbor message passing)",
           "metric": "applied_input_energy",
           "n_trials": 80,
-          "mean_a": 234.80964156170404,
-          "mean_b": 210.4957769582291,
-          "mean_diff": 24.313864603474855,
-          "pct_diff_vs_b": 11.550761233703852,
+          "mean_a": 205.03372602397363,
+          "mean_b": 151.90071915711533,
+          "mean_diff": 53.133006866858274,
+          "pct_diff_vs_b": 34.97877242562707,
           "bootstrap_95ci": [
-            21.550956108124282,
-            27.264095308756772
+            51.68155899303661,
+            54.543468181119145
           ],
-          "median_diff": 21.005164808002476,
+          "median_diff": 53.07237384690363,
           "iqr_diff": [
-            16.26487105490692,
-            28.235343798555498
+            49.163324639571044,
+            57.107662265963974
           ],
-          "min_diff": 4.7820301014396875,
-          "max_diff": 78.75832867612212,
+          "min_diff": 30.88474020902396,
+          "max_diff": 66.43970063323093,
           "a_lower_count": 0,
           "a_higher_count": 80,
           "win_fraction_a_lower": "0/80",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 7.849526548031477e-15,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 4.7097159288188865e-14
+          "wilcoxon_p_raw": 1.6543612251060553e-24,
+          "wilcoxon_p_holm": 1.1580528575742387e-23
         },
         {
           "contrast_id": "proportional_minus_random_proportional",
@@ -912,28 +2182,28 @@
           "description": "Greedy actuators + proportional minus Random actuators + proportional (8-actuator placement contrast)",
           "metric": "applied_input_energy",
           "n_trials": 80,
-          "mean_a": 38.93818204156662,
+          "mean_a": 36.741465548327234,
           "mean_b": 63.67503394245007,
-          "mean_diff": -24.73685190088345,
-          "pct_diff_vs_b": -38.84858848012674,
+          "mean_diff": -26.933568394122837,
+          "pct_diff_vs_b": -42.29847512679079,
           "bootstrap_95ci": [
-            -26.22486702193776,
-            -23.2542729546871
+            -28.497648699497418,
+            -25.322690188031412
           ],
-          "median_diff": -24.69405926244625,
+          "median_diff": -28.092502468143607,
           "iqr_diff": [
-            -29.056369487963707,
-            -19.84491948325427
+            -32.268288804580145,
+            -21.767152030659545
           ],
-          "min_diff": -38.18112502833038,
-          "max_diff": -10.523538229186627,
+          "min_diff": -42.869139204390095,
+          "max_diff": -9.644223108102224,
           "a_lower_count": 80,
           "a_higher_count": 0,
           "win_fraction_a_lower": "80/80",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 7.849526548031477e-15,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 4.7097159288188865e-14
+          "wilcoxon_p_raw": 1.6543612251060553e-24,
+          "wilcoxon_p_holm": 1.1580528575742387e-23
         }
       ]
     },
@@ -943,31 +2213,61 @@
           "contrast_id": "gnn_minus_local_linear",
           "policy_a": "gnn",
           "policy_b": "local_linear",
-          "description": "1-hop GNN minus Local linear feedback (identical 1-hop observation mask)",
+          "description": "1-hop GNN minus Local linear feedback (identical 1-hop observation mask, zero bias)",
           "metric": "total_j",
           "n_trials": 90,
-          "mean_a": 664.8867631554032,
-          "mean_b": 685.5850118365207,
-          "mean_diff": -20.698248681117533,
-          "pct_diff_vs_b": -3.0190637665301057,
+          "mean_a": 805.6774540682022,
+          "mean_b": 860.9785950447491,
+          "mean_diff": -55.3011409765468,
+          "pct_diff_vs_b": -6.423056426120853,
           "bootstrap_95ci": [
-            -21.147639129847413,
-            -20.24870069768973
+            -56.211183114874316,
+            -54.34234679699311
           ],
-          "median_diff": -20.668823728282916,
+          "median_diff": -55.993599792646705,
           "iqr_diff": [
-            -22.2845052021689,
-            -19.553011394549685
+            -58.46435750607711,
+            -52.280121180569296
           ],
-          "min_diff": -26.40600707967917,
-          "max_diff": -15.4458746205853,
+          "min_diff": -67.82905747277107,
+          "max_diff": -43.179665845118734,
           "a_lower_count": 90,
           "a_higher_count": 0,
           "win_fraction_a_lower": "90/90",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 1.7437900167092118e-16,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 1.0462740100255272e-15
+          "wilcoxon_p_raw": 1.6155871338926322e-27,
+          "wilcoxon_p_holm": 1.1309109937248425e-26
+        },
+        {
+          "contrast_id": "gnn_minus_local_affine",
+          "policy_a": "gnn",
+          "policy_b": "local_affine",
+          "description": "1-hop GNN minus Local affine feedback (isolates nonlinear 1-hop message passing beyond bias)",
+          "metric": "total_j",
+          "n_trials": 90,
+          "mean_a": 805.6774540682022,
+          "mean_b": 838.6899367994748,
+          "mean_diff": -33.01248273127263,
+          "pct_diff_vs_b": -3.936196356099321,
+          "bootstrap_95ci": [
+            -33.76070795482312,
+            -32.23040509882427
+          ],
+          "median_diff": -33.362323564716746,
+          "iqr_diff": [
+            -35.82069931429871,
+            -30.51986574625758
+          ],
+          "min_diff": -42.11492899805387,
+          "max_diff": -23.11664019796865,
+          "a_lower_count": 90,
+          "a_higher_count": 0,
+          "win_fraction_a_lower": "90/90",
+          "wilcoxon_method": "exact",
+          "wilcoxon_statistic": 0.0,
+          "wilcoxon_p_raw": 1.6155871338926322e-27,
+          "wilcoxon_p_holm": 1.1309109937248425e-26
         },
         {
           "contrast_id": "full_linear_minus_gnn",
@@ -976,28 +2276,28 @@
           "description": "Full-state linear feedback minus 1-hop GNN (cost of restricting 28-node state to 1-hop neighborhood)",
           "metric": "total_j",
           "n_trials": 90,
-          "mean_a": 659.8064364960294,
-          "mean_b": 664.8867631554032,
-          "mean_diff": -5.080326659373804,
-          "pct_diff_vs_b": -0.7640890059630177,
+          "mean_a": 806.7305120990743,
+          "mean_b": 805.6774540682022,
+          "mean_diff": 1.0530580308719197,
+          "pct_diff_vs_b": 0.1307046666820065,
           "bootstrap_95ci": [
-            -5.520732894628385,
-            -4.632625099897835
+            0.7762516868890859,
+            1.3430502594141334
           ],
-          "median_diff": -5.08534514749681,
+          "median_diff": 1.0672713008513597,
           "iqr_diff": [
-            -6.264240766758888,
-            -3.838996025012591
+            0.22952809316879552,
+            1.987226582023908
           ],
-          "min_diff": -13.386188159689823,
-          "max_diff": -0.3199915007594427,
-          "a_lower_count": 90,
-          "a_higher_count": 0,
-          "win_fraction_a_lower": "90/90",
-          "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 1.7437900167092118e-16,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 1.0462740100255272e-15
+          "min_diff": -2.2978428034668923,
+          "max_diff": 4.832234833581424,
+          "a_lower_count": 20,
+          "a_higher_count": 70,
+          "win_fraction_a_lower": "20/90",
+          "wilcoxon_method": "exact",
+          "wilcoxon_statistic": 555.0,
+          "wilcoxon_p_raw": 1.1943592836468682e-10,
+          "wilcoxon_p_holm": 1.1943592836468682e-10
         },
         {
           "contrast_id": "gnn_minus_finite_lqr",
@@ -1006,28 +2306,28 @@
           "description": "1-hop GNN minus Finite-horizon Riccati LQR",
           "metric": "total_j",
           "n_trials": 90,
-          "mean_a": 664.8867631554032,
-          "mean_b": 734.0570693350329,
-          "mean_diff": -69.17030617962965,
-          "pct_diff_vs_b": -9.423014785797186,
+          "mean_a": 805.6774540682022,
+          "mean_b": 881.5552065603802,
+          "mean_diff": -75.87775249217792,
+          "pct_diff_vs_b": -8.607260433323848,
           "bootstrap_95ci": [
-            -70.04306192460832,
-            -68.27689526976656
+            -77.08797863021667,
+            -74.68446557391903
           ],
-          "median_diff": -69.37933170955114,
+          "median_diff": -75.57069171466924,
           "iqr_diff": [
-            -71.53582718846374,
-            -66.55673878628426
+            -78.99835818346509,
+            -72.33981996644218
           ],
-          "min_diff": -84.30502450478878,
-          "max_diff": -61.23548892135693,
+          "min_diff": -93.2382323720301,
+          "max_diff": -64.53934995171267,
           "a_lower_count": 90,
           "a_higher_count": 0,
           "win_fraction_a_lower": "90/90",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 1.7437900167092118e-16,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 1.0462740100255272e-15
+          "wilcoxon_p_raw": 1.6155871338926322e-27,
+          "wilcoxon_p_holm": 1.1309109937248425e-26
         },
         {
           "contrast_id": "gnn_minus_care",
@@ -1036,28 +2336,28 @@
           "description": "1-hop GNN minus Steady-state CARE-LQR",
           "metric": "total_j",
           "n_trials": 90,
-          "mean_a": 664.8867631554032,
-          "mean_b": 774.2030579486822,
-          "mean_diff": -109.31629479327894,
-          "pct_diff_vs_b": -14.119847974111844,
+          "mean_a": 805.6774540682022,
+          "mean_b": 917.5766304483986,
+          "mean_diff": -111.89917638019631,
+          "pct_diff_vs_b": -12.195076974172038,
           "bootstrap_95ci": [
-            -110.62858753410967,
-            -107.91524791591783
+            -113.4161010873794,
+            -110.34080417011647
           ],
-          "median_diff": -110.27789447566278,
+          "median_diff": -112.31518671041562,
           "iqr_diff": [
-            -113.75834489887595,
-            -104.69049803101447
+            -115.98741099884938,
+            -106.9410325460712
           ],
-          "min_diff": -125.75249482550976,
-          "max_diff": -93.32253968140162,
+          "min_diff": -131.69011997373968,
+          "max_diff": -92.18836159943703,
           "a_lower_count": 90,
           "a_higher_count": 0,
           "win_fraction_a_lower": "90/90",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 1.7437900167092118e-16,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 1.0462740100255272e-15
+          "wilcoxon_p_raw": 1.6155871338926322e-27,
+          "wilcoxon_p_holm": 1.1309109937248425e-26
         },
         {
           "contrast_id": "gnn_minus_self_only",
@@ -1066,28 +2366,28 @@
           "description": "1-hop GNN minus Self-only neural controller (isolates 1-hop neighbor message passing)",
           "metric": "total_j",
           "n_trials": 90,
-          "mean_a": 664.8867631554032,
-          "mean_b": 1187.6701241414216,
-          "mean_diff": -522.7833609860184,
-          "pct_diff_vs_b": -44.01755591553198,
+          "mean_a": 805.6774540682022,
+          "mean_b": 935.004340090812,
+          "mean_diff": -129.32688602260984,
+          "pct_diff_vs_b": -13.831688311740779,
           "bootstrap_95ci": [
-            -539.2041796218706,
-            -504.59300658260025
+            -130.7348425956622,
+            -127.90645525756062
           ],
-          "median_diff": -557.6150010744497,
+          "median_diff": -129.7695042604708,
           "iqr_diff": [
-            -570.4162162812382,
-            -512.0544624448033
+            -133.35320385153386,
+            -125.15759919761527
           ],
-          "min_diff": -595.6413530338934,
-          "max_diff": -213.7974804072578,
+          "min_diff": -145.37148170708906,
+          "max_diff": -107.98346500159369,
           "a_lower_count": 90,
           "a_higher_count": 0,
           "win_fraction_a_lower": "90/90",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 1.7437900167092118e-16,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 1.0462740100255272e-15
+          "wilcoxon_p_raw": 1.6155871338926322e-27,
+          "wilcoxon_p_holm": 1.1309109937248425e-26
         },
         {
           "contrast_id": "proportional_minus_random_proportional",
@@ -1096,28 +2396,28 @@
           "description": "Greedy actuators + proportional minus Random actuators + proportional (8-actuator placement contrast)",
           "metric": "total_j",
           "n_trials": 90,
-          "mean_a": 1220.225267483403,
-          "mean_b": 1777.00984858376,
-          "mean_diff": -556.7845811003573,
-          "pct_diff_vs_b": -31.332667151175503,
+          "mean_a": 1335.768206012281,
+          "mean_b": 1777.247278345247,
+          "mean_diff": -441.479072332966,
+          "pct_diff_vs_b": -24.840610404198603,
           "bootstrap_95ci": [
-            -566.777513142866,
-            -546.649566525549
+            -452.40648019680486,
+            -430.7102696154939
           ],
-          "median_diff": -559.8165116893209,
+          "median_diff": -438.36786907633314,
           "iqr_diff": [
-            -583.0533208350637,
-            -526.4555996348494
+            -468.08761252312115,
+            -415.2811746465944
           ],
-          "min_diff": -681.9647564815682,
-          "max_diff": -444.857139128306,
+          "min_diff": -584.5223479019585,
+          "max_diff": -328.3238300256496,
           "a_lower_count": 90,
           "a_higher_count": 0,
           "win_fraction_a_lower": "90/90",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 1.7437900167092118e-16,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 1.0462740100255272e-15
+          "wilcoxon_p_raw": 1.6155871338926322e-27,
+          "wilcoxon_p_holm": 1.1309109937248425e-26
         }
       ],
       "applied_input_energy": [
@@ -1125,31 +2425,61 @@
           "contrast_id": "gnn_minus_local_linear",
           "policy_a": "gnn",
           "policy_b": "local_linear",
-          "description": "1-hop GNN minus Local linear feedback (identical 1-hop observation mask)",
+          "description": "1-hop GNN minus Local linear feedback (identical 1-hop observation mask, zero bias)",
           "metric": "applied_input_energy",
           "n_trials": 90,
-          "mean_a": 233.9725625119127,
-          "mean_b": 197.9377486220372,
-          "mean_diff": 36.03481388987554,
-          "pct_diff_vs_b": 18.205124662039143,
+          "mean_a": 204.2360146342906,
+          "mean_b": 160.28979786565563,
+          "mean_diff": 43.946216768634976,
+          "pct_diff_vs_b": 27.416727298806506,
           "bootstrap_95ci": [
-            35.4957044886984,
-            36.570432683967674
+            43.78364115938279,
+            44.10280938758264
           ],
-          "median_diff": 36.03960066893555,
+          "median_diff": 44.02691848463675,
           "iqr_diff": [
-            34.097390924306204,
-            37.87277546383011
+            43.46719893697189,
+            44.55461282211086
           ],
-          "min_diff": 30.26844669925555,
-          "max_diff": 43.481382115701706,
+          "min_diff": 41.79456366578927,
+          "max_diff": 45.300975158322075,
           "a_lower_count": 0,
           "a_higher_count": 90,
           "win_fraction_a_lower": "0/90",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 1.7437900167092118e-16,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 1.0462740100255272e-15
+          "wilcoxon_p_raw": 1.6155871338926322e-27,
+          "wilcoxon_p_holm": 1.1309109937248425e-26
+        },
+        {
+          "contrast_id": "gnn_minus_local_affine",
+          "policy_a": "gnn",
+          "policy_b": "local_affine",
+          "description": "1-hop GNN minus Local affine feedback (isolates nonlinear 1-hop message passing beyond bias)",
+          "metric": "applied_input_energy",
+          "n_trials": 90,
+          "mean_a": 204.2360146342906,
+          "mean_b": 171.49181082218846,
+          "mean_diff": 32.74420381210217,
+          "pct_diff_vs_b": 19.093741943195788,
+          "bootstrap_95ci": [
+            32.561781954044015,
+            32.92288892770064
+          ],
+          "median_diff": 32.797724465743144,
+          "iqr_diff": [
+            32.25378305206511,
+            33.3335580229517
+          ],
+          "min_diff": 30.52977578427047,
+          "max_diff": 34.5671660902876,
+          "a_lower_count": 0,
+          "a_higher_count": 90,
+          "win_fraction_a_lower": "0/90",
+          "wilcoxon_method": "exact",
+          "wilcoxon_statistic": 0.0,
+          "wilcoxon_p_raw": 1.6155871338926322e-27,
+          "wilcoxon_p_holm": 1.1309109937248425e-26
         },
         {
           "contrast_id": "full_linear_minus_gnn",
@@ -1158,28 +2488,28 @@
           "description": "Full-state linear feedback minus 1-hop GNN (cost of restricting 28-node state to 1-hop neighborhood)",
           "metric": "applied_input_energy",
           "n_trials": 90,
-          "mean_a": 209.6257086807896,
-          "mean_b": 233.9725625119127,
-          "mean_diff": -24.346853831123134,
-          "pct_diff_vs_b": -10.405858520220086,
+          "mean_a": 197.69891988166972,
+          "mean_b": 204.2360146342906,
+          "mean_diff": -6.537094752620916,
+          "pct_diff_vs_b": -3.200755148070422,
           "bootstrap_95ci": [
-            -25.831333157170075,
-            -22.902880334320134
+            -7.820417042458973,
+            -5.283688335664233
           ],
-          "median_diff": -24.97887870748447,
+          "median_diff": -5.5185294188634515,
           "iqr_diff": [
-            -28.675875956153156,
-            -19.252555623824094
+            -10.531803118745302,
+            -2.268246435345631
           ],
-          "min_diff": -42.92625316991692,
-          "max_diff": -8.776986266822746,
-          "a_lower_count": 90,
-          "a_higher_count": 0,
-          "win_fraction_a_lower": "90/90",
-          "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 1.7437900167092118e-16,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 1.0462740100255272e-15
+          "min_diff": -23.389196886482893,
+          "max_diff": 6.22738540378279,
+          "a_lower_count": 77,
+          "a_higher_count": 13,
+          "win_fraction_a_lower": "77/90",
+          "wilcoxon_method": "exact",
+          "wilcoxon_statistic": 269.0,
+          "wilcoxon_p_raw": 6.716703417848807e-16,
+          "wilcoxon_p_holm": 6.716703417848807e-16
         },
         {
           "contrast_id": "gnn_minus_finite_lqr",
@@ -1188,28 +2518,28 @@
           "description": "1-hop GNN minus Finite-horizon Riccati LQR",
           "metric": "applied_input_energy",
           "n_trials": 90,
-          "mean_a": 233.9725625119127,
-          "mean_b": 148.34359981786614,
-          "mean_diff": 85.6289626940466,
-          "pct_diff_vs_b": 57.72339541387728,
+          "mean_a": 204.2360146342906,
+          "mean_b": 132.60929794792813,
+          "mean_diff": 71.62671668636251,
+          "pct_diff_vs_b": 54.01334430900032,
           "bootstrap_95ci": [
-            85.31146852053138,
-            85.95083381913462
+            71.07065399878921,
+            72.18078590008791
           ],
-          "median_diff": 85.4573982383777,
+          "median_diff": 71.33585563366755,
           "iqr_diff": [
-            84.49519712116216,
-            86.89342101688493
+            69.9718886880284,
+            73.49666897845394
           ],
-          "min_diff": 82.31284801914086,
-          "max_diff": 89.35462890972087,
+          "min_diff": 64.18736879044431,
+          "max_diff": 76.9236097256811,
           "a_lower_count": 0,
           "a_higher_count": 90,
           "win_fraction_a_lower": "0/90",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 1.7437900167092118e-16,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 1.0462740100255272e-15
+          "wilcoxon_p_raw": 1.6155871338926322e-27,
+          "wilcoxon_p_holm": 1.1309109937248425e-26
         },
         {
           "contrast_id": "gnn_minus_care",
@@ -1218,28 +2548,28 @@
           "description": "1-hop GNN minus Steady-state CARE-LQR",
           "metric": "applied_input_energy",
           "n_trials": 90,
-          "mean_a": 233.9725625119127,
-          "mean_b": 132.5612265840271,
-          "mean_diff": 101.41133592788562,
-          "pct_diff_vs_b": 76.5015069195996,
+          "mean_a": 204.2360146342906,
+          "mean_b": 122.55314868285802,
+          "mean_diff": 81.68286595143256,
+          "pct_diff_vs_b": 66.65097292833396,
           "bootstrap_95ci": [
-            101.02738285976405,
-            101.78885947803936
+            81.02400967823547,
+            82.34313935748959
           ],
-          "median_diff": 101.48344207820693,
+          "median_diff": 81.38466653763749,
           "iqr_diff": [
-            100.08196959517943,
-            102.47561876061653
+            79.85415729084973,
+            83.79642578771939
           ],
-          "min_diff": 97.20579478811845,
-          "max_diff": 105.83190420902685,
+          "min_diff": 71.69611267165872,
+          "max_diff": 88.06307424790742,
           "a_lower_count": 0,
           "a_higher_count": 90,
           "win_fraction_a_lower": "0/90",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 1.7437900167092118e-16,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 1.0462740100255272e-15
+          "wilcoxon_p_raw": 1.6155871338926322e-27,
+          "wilcoxon_p_holm": 1.1309109937248425e-26
         },
         {
           "contrast_id": "gnn_minus_self_only",
@@ -1248,28 +2578,28 @@
           "description": "1-hop GNN minus Self-only neural controller (isolates 1-hop neighbor message passing)",
           "metric": "applied_input_energy",
           "n_trials": 90,
-          "mean_a": 233.9725625119127,
-          "mean_b": 210.148529972894,
-          "mean_diff": 23.824032539018692,
-          "pct_diff_vs_b": 11.3367590732572,
+          "mean_a": 204.2360146342906,
+          "mean_b": 151.49140413188243,
+          "mean_diff": 52.74461050240817,
+          "pct_diff_vs_b": 34.816899879342856,
           "bootstrap_95ci": [
-            21.25601878446699,
-            26.6415819106958
+            51.40121536849001,
+            54.124195502505636
           ],
-          "median_diff": 20.52058434876858,
+          "median_diff": 52.82054132282151,
           "iqr_diff": [
-            15.335880650682057,
-            27.564390377982335
+            48.118403337207,
+            56.72638571189218
           ],
-          "min_diff": 1.4438273082537592,
-          "max_diff": 78.75832867612212,
+          "min_diff": 30.88474020902396,
+          "max_diff": 66.43970063323093,
           "a_lower_count": 0,
           "a_higher_count": 90,
           "win_fraction_a_lower": "0/90",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 1.7437900167092118e-16,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 1.0462740100255272e-15
+          "wilcoxon_p_raw": 1.6155871338926322e-27,
+          "wilcoxon_p_holm": 1.1309109937248425e-26
         },
         {
           "contrast_id": "proportional_minus_random_proportional",
@@ -1278,28 +2608,28 @@
           "description": "Greedy actuators + proportional minus Random actuators + proportional (8-actuator placement contrast)",
           "metric": "applied_input_energy",
           "n_trials": 90,
-          "mean_a": 38.663788740624454,
+          "mean_a": 36.47958397827615,
           "mean_b": 63.301608394716006,
-          "mean_diff": -24.637819654091558,
-          "pct_diff_vs_b": -38.92131697580714,
+          "mean_diff": -26.822024416439863,
+          "pct_diff_vs_b": -42.371789748518914,
           "bootstrap_95ci": [
-            -25.990135025978272,
-            -23.32597777243599
+            -28.251739799658118,
+            -25.368751933712293
           ],
-          "median_diff": -24.523996877438563,
+          "median_diff": -27.928379270632973,
           "iqr_diff": [
-            -28.987297789876664,
-            -20.398564755483335
+            -32.108279428548094,
+            -21.85737331624305
           ],
-          "min_diff": -38.18112502833038,
-          "max_diff": -10.523538229186627,
+          "min_diff": -42.869139204390095,
+          "max_diff": -9.644223108102224,
           "a_lower_count": 90,
           "a_higher_count": 0,
           "win_fraction_a_lower": "90/90",
+          "wilcoxon_method": "exact",
           "wilcoxon_statistic": 0.0,
-          "wilcoxon_p_raw": 1.7437900167092118e-16,
-          "wilcoxon_p_holm": 0.0,
-          "wilcoxon_p_holm_exact": 1.0462740100255272e-15
+          "wilcoxon_p_raw": 1.6155871338926322e-27,
+          "wilcoxon_p_holm": 1.1309109937248425e-26
         }
       ]
     }
@@ -1312,28 +2642,28 @@
       "description": "Full-state linear minus Local linear",
       "metric": "total_j",
       "n_trials": 80,
-      "mean_a": 663.4243685618563,
-      "mean_b": 689.2888814327152,
-      "mean_diff": -25.864512870858857,
-      "pct_diff_vs_b": -3.7523473201973614,
+      "mean_a": 810.8782368443688,
+      "mean_b": 865.2198717453418,
+      "mean_diff": -54.34163490097293,
+      "pct_diff_vs_b": -6.280673465272326,
       "bootstrap_95ci": [
-        -26.43862089657055,
-        -25.296817629757548
+        -55.37932326313721,
+        -53.28230876314499
       ],
-      "median_diff": -25.980291737254788,
+      "median_diff": -54.51094992596609,
       "iqr_diff": [
-        -27.42738748898097,
-        -24.263943827522326
+        -57.1444117213297,
+        -50.895754440067066
       ],
-      "min_diff": -34.71597946472332,
-      "max_diff": -17.935428507044662,
+      "min_diff": -67.84177728960287,
+      "max_diff": -41.20636935047173,
       "a_lower_count": 80,
       "a_higher_count": 0,
       "win_fraction_a_lower": "80/80",
+      "wilcoxon_method": "exact",
       "wilcoxon_statistic": 0.0,
-      "wilcoxon_p_raw": 7.849526548031477e-15,
-      "wilcoxon_p_holm": 0.0,
-      "wilcoxon_p_holm_exact": 3.9247632740157384e-14
+      "wilcoxon_p_raw": 1.6543612251060553e-24,
+      "wilcoxon_p_holm": 9.926167350636332e-24
     },
     {
       "contrast_id": "gnn_vs_local_linear",
@@ -1342,28 +2672,58 @@
       "description": "1-hop GNN minus Local linear",
       "metric": "total_j",
       "n_trials": 80,
-      "mean_a": 668.4874472746881,
-      "mean_b": 689.2888814327152,
-      "mean_diff": -20.80143415802715,
-      "pct_diff_vs_b": -3.017810778376479,
+      "mean_a": 809.8518600659966,
+      "mean_b": 865.2198717453418,
+      "mean_diff": -55.368011679345116,
+      "pct_diff_vs_b": -6.399299587011965,
       "bootstrap_95ci": [
-        -21.272335897823123,
-        -20.34011134876099
+        -56.28971417414573,
+        -54.428067690280145
       ],
-      "median_diff": -20.668823728282916,
+      "median_diff": -55.87583845041274,
       "iqr_diff": [
-        -22.36045618608233,
-        -19.565973610581523
+        -58.36297595877346,
+        -52.428158210114674
       ],
-      "min_diff": -26.40600707967917,
-      "max_diff": -16.33345994188869,
+      "min_diff": -67.82905747277107,
+      "max_diff": -44.327113054891015,
       "a_lower_count": 80,
       "a_higher_count": 0,
       "win_fraction_a_lower": "80/80",
+      "wilcoxon_method": "exact",
       "wilcoxon_statistic": 0.0,
-      "wilcoxon_p_raw": 7.849526548031477e-15,
-      "wilcoxon_p_holm": 0.0,
-      "wilcoxon_p_holm_exact": 3.9247632740157384e-14
+      "wilcoxon_p_raw": 1.6543612251060553e-24,
+      "wilcoxon_p_holm": 9.926167350636332e-24
+    },
+    {
+      "contrast_id": "local_affine_vs_local_linear",
+      "policy_a": "local_affine",
+      "policy_b": "local_linear",
+      "description": "Local affine (bias) minus Local linear",
+      "metric": "total_j",
+      "n_trials": 80,
+      "mean_a": 842.9308361137546,
+      "mean_b": 865.2198717453418,
+      "mean_diff": -22.289035631587108,
+      "pct_diff_vs_b": -2.576112310807788,
+      "bootstrap_95ci": [
+        -22.541558479015492,
+        -22.031831988307907
+      ],
+      "median_diff": -22.178047978619816,
+      "iqr_diff": [
+        -22.841498087093527,
+        -21.527708075505075
+      ],
+      "min_diff": -25.7141284747172,
+      "max_diff": -19.14390421458029,
+      "a_lower_count": 80,
+      "a_higher_count": 0,
+      "win_fraction_a_lower": "80/80",
+      "wilcoxon_method": "exact",
+      "wilcoxon_statistic": 0.0,
+      "wilcoxon_p_raw": 1.6543612251060553e-24,
+      "wilcoxon_p_holm": 9.926167350636332e-24
     },
     {
       "contrast_id": "finite_lqr_vs_local_linear",
@@ -1372,28 +2732,28 @@
       "description": "Finite-horizon LQR minus Local linear",
       "metric": "total_j",
       "n_trials": 80,
-      "mean_a": 737.7762473644907,
-      "mean_b": 689.2888814327152,
-      "mean_diff": 48.487365931775514,
-      "pct_diff_vs_b": 7.034404186383005,
+      "mean_a": 885.7199589018685,
+      "mean_b": 865.2198717453418,
+      "mean_diff": 20.500087156526686,
+      "pct_diff_vs_b": 2.3693500144851534,
       "bootstrap_95ci": [
-        47.62714357777728,
-        49.373345896233324
+        19.681040894488508,
+        21.32920362203657
       ],
-      "median_diff": 48.07780665038962,
+      "median_diff": 20.265710242295654,
       "iqr_diff": [
-        45.8484303965071,
-        50.14658291321069
+        17.839371972048667,
+        22.99062473948942
       ],
-      "min_diff": 41.03475499772662,
-      "max_diff": 58.99770109094425,
+      "min_diff": 12.33931225328115,
+      "max_diff": 30.579306351374157,
       "a_lower_count": 0,
       "a_higher_count": 80,
       "win_fraction_a_lower": "0/80",
+      "wilcoxon_method": "exact",
       "wilcoxon_statistic": 0.0,
-      "wilcoxon_p_raw": 7.849526548031477e-15,
-      "wilcoxon_p_holm": 0.0,
-      "wilcoxon_p_holm_exact": 3.9247632740157384e-14
+      "wilcoxon_p_raw": 1.6543612251060553e-24,
+      "wilcoxon_p_holm": 9.926167350636332e-24
     },
     {
       "contrast_id": "care_vs_local_linear",
@@ -1402,28 +2762,28 @@
       "description": "Steady-state CARE-LQR minus Local linear",
       "metric": "total_j",
       "n_trials": 80,
-      "mean_a": 778.139386676947,
-      "mean_b": 689.2888814327152,
-      "mean_diff": 88.85050524423181,
-      "pct_diff_vs_b": 12.890169512027002,
+      "mean_a": 921.9576321104985,
+      "mean_b": 865.2198717453418,
+      "mean_diff": 56.73776036515676,
+      "pct_diff_vs_b": 6.557611795335215,
       "bootstrap_95ci": [
-        87.49988992439843,
-        90.18870144927514
+        55.69208390035112,
+        57.786307912555515
       ],
-      "median_diff": 89.15614329009361,
+      "median_diff": 56.168673219974494,
       "iqr_diff": [
-        84.38018577847558,
-        92.83447676315919
+        53.64842143304995,
+        59.71924781728839
       ],
-      "min_diff": 76.20228994753586,
-      "max_diff": 100.44551957637088,
+      "min_diff": 46.22398503274201,
+      "max_diff": 69.41414185403778,
       "a_lower_count": 0,
       "a_higher_count": 80,
       "win_fraction_a_lower": "0/80",
+      "wilcoxon_method": "exact",
       "wilcoxon_statistic": 0.0,
-      "wilcoxon_p_raw": 7.849526548031477e-15,
-      "wilcoxon_p_holm": 0.0,
-      "wilcoxon_p_holm_exact": 3.9247632740157384e-14
+      "wilcoxon_p_raw": 1.6543612251060553e-24,
+      "wilcoxon_p_holm": 9.926167350636332e-24
     },
     {
       "contrast_id": "self_only_vs_local_linear",
@@ -1432,34 +2792,35 @@
       "description": "Self-only NN minus Local linear",
       "metric": "total_j",
       "n_trials": 80,
-      "mean_a": 1191.4664878371104,
-      "mean_b": 689.2888814327152,
-      "mean_diff": 502.1776064043952,
-      "pct_diff_vs_b": 72.8544475228729,
+      "mean_a": 939.468042234538,
+      "mean_b": 865.2198717453418,
+      "mean_diff": 74.24817048919644,
+      "pct_diff_vs_b": 8.581422238883775,
       "bootstrap_95ci": [
-        483.57434992876085,
-        519.4982949128193
+        72.93251470408941,
+        75.58805327753771
       ],
-      "median_diff": 538.9201273823594,
+      "median_diff": 73.84175260972154,
       "iqr_diff": [
-        491.53887604697843,
-        548.9965089091017
+        70.33736287779817,
+        78.06837836340847
       ],
-      "min_diff": 192.1666570916816,
-      "max_diff": 572.7337981716742,
+      "min_diff": 59.79416088133496,
+      "max_diff": 86.59615728572794,
       "a_lower_count": 0,
       "a_higher_count": 80,
       "win_fraction_a_lower": "0/80",
+      "wilcoxon_method": "exact",
       "wilcoxon_statistic": 0.0,
-      "wilcoxon_p_raw": 7.849526548031477e-15,
-      "wilcoxon_p_holm": 0.0,
-      "wilcoxon_p_holm_exact": 3.9247632740157384e-14
+      "wilcoxon_p_raw": 1.6543612251060553e-24,
+      "wilcoxon_p_holm": 9.926167350636332e-24
     }
   ],
   "benchmark_exact_summaries": {
     "driver_scaling_120": {
       "n_nodes": 120,
       "n_trials_per_point": 5,
+      "n_total_trials": 120,
       "k_values": [
         1.0,
         1.5,
@@ -1470,18 +2831,32 @@
         7.0,
         9.0
       ],
-      "exp_neg_half_k_reference": [
-        0.6065306597126334,
-        0.4723665527410147,
+      "exp_neg_k_reference": [
         0.36787944117144233,
         0.22313016014842982,
         0.1353352832366127,
-        0.06392786120670757,
-        0.0301973834223185,
-        0.011108996538242306
+        0.049787068367863944,
+        0.01831563888873418,
+        0.004086771438464067,
+        0.0009118819655545162,
+        0.00012340980408667956
+      ],
+      "lsb_cavity_exact_reference": [
+        0.4559380926764041,
+        0.3190649508204547,
+        0.21607357304577224,
+        0.07231254211454086,
+        0.02215968818139699,
+        0.004374157667377549,
+        0.0009331732532082901,
+        0.0001240326322276648
       ],
       "er_k4_observed_mean": 0.03,
-      "exp_ref_k4": 0.1353352832366127,
+      "exp_neg_k_ref_k4": 0.01831563888873418,
+      "lsb_cavity_exact_k4": 0.02215968818139699,
+      "n_trials_with_nonsingleton_source_scc": 23,
+      "n_trials_with_positive_beta_minus_alpha": 11,
+      "n_trials_with_dedicated_gt_shared": 0,
       "ensembles": {
         "Scale-Free (γ=2.2, Heterogeneous)": [
           {
@@ -1682,7 +3057,7 @@
           }
         ]
       },
-      "random_ensemble_overhead_note": "Across all 120 ER and Goh-Kahng-Kim Scale-Free realizations, every source SCC is a single zero-in-degree vertex, which is automatically unmatched in every maximum matching (alpha = beta), yielding (m + beta - alpha)/N = m/N.",
+      "random_ensemble_overhead_note": "Across all 120 ER and Goh-Kahng-Kim Scale-Free realizations, 23/120 graphs contain non-singleton source SCCs and 11/120 graphs have beta - alpha = 1 (specifically full-graph strongly connected realizations with perfect matching m = 0, beta = 1, alpha = 0). Because shared channels carry the lower bound max(1, m), dedicated sites exceed shared channels in 0/120 realizations.",
       "cyclic_source_scc_overhead": {
         "n_nodes": 120,
         "description": "120-node networks with beta_c upstream zero-inflow 3-cycles feeding an intermediate ring and a 7-sink terminal bottleneck (m = 7 shared channels constant at 5.83%, while dedicated sites m + beta - alpha increase from 7 to 22; all PBH verified 120/120).",
@@ -1852,68 +3227,78 @@
       ],
       "k10_comparison": {
         "Submodular Greedy": {
-          "normalized_log_det": 187.56820881545465,
+          "normalized_log_det": 187.56820881545653,
           "reachability_rank": 30,
-          "input_energy": 389.94140440573096,
-          "terminal_error": 0.18461377261051393,
-          "regularized_objective": 730.7638547805964,
-          "exact_target_energy": 1724.6321850432596,
-          "minimum_terminal_error": 1.7990345387298017e-15,
+          "invertible_rank": 30,
+          "input_energy": 389.9414044057308,
+          "terminal_error": 0.18461377261051404,
+          "simulated_terminal_error": 0.18461377261051423,
+          "regularized_objective": 730.7638547805966,
+          "exact_target_energy": 1724.6321850432655,
+          "minimum_terminal_error": 1.255230372283589e-15,
           "equal_tolerance_energy": {
-            "0.45": 38.06298346014946,
-            "0.50": 29.73717022931438
+            "0.45": 38.06298346014948,
+            "0.50": 29.73717022931437
           }
         },
         "Out-Degree Hubs": {
           "normalized_log_det": 166.7353310874835,
           "reachability_rank": 24,
+          "invertible_rank": 24,
           "input_energy": 127.15529497994082,
           "terminal_error": 0.45237101272075503,
+          "simulated_terminal_error": 0.4523710127207559,
           "regularized_objective": 2173.5506264799556,
           "exact_target_energy": null,
-          "minimum_terminal_error": 0.39791148104965957,
+          "minimum_terminal_error": 0.3979114810496603,
           "equal_tolerance_energy": {
-            "0.45": 151.14698587348775,
+            "0.45": 151.1469858734882,
             "0.50": 25.881404304429562
           }
         },
         "PageRank": {
           "normalized_log_det": 163.74778766457248,
           "reachability_rank": 24,
-          "input_energy": 339.37726668453433,
-          "terminal_error": 0.45493111009516285,
-          "regularized_objective": 2409.000416008706,
+          "invertible_rank": 24,
+          "input_energy": 339.37726668453485,
+          "terminal_error": 0.45493111009516235,
+          "simulated_terminal_error": 0.45493111009516307,
+          "regularized_objective": 2409.000416008702,
           "exact_target_energy": null,
-          "minimum_terminal_error": 0.40897975642329526,
+          "minimum_terminal_error": 0.40897975642329476,
           "equal_tolerance_energy": {
-            "0.45": 388.66390400651267,
-            "0.50": 114.95816464920355
+            "0.45": 388.6639040065079,
+            "0.50": 114.95816464920274
           }
         },
         "Betweenness": {
           "normalized_log_det": 155.85996150719305,
           "reachability_rank": 23,
-          "input_energy": 112.67405654735857,
+          "invertible_rank": 23,
+          "input_energy": 112.6740565473588,
           "terminal_error": 0.5357102761314064,
+          "simulated_terminal_error": 0.5357102761314068,
           "regularized_objective": 2982.529056075236,
           "exact_target_energy": null,
-          "minimum_terminal_error": 0.44419030447979513,
+          "minimum_terminal_error": 0.44419030447979535,
           "equal_tolerance_energy": {
-            "0.45": 32852.406033692656,
-            "0.50": 3198.8395151092373
+            "0.45": 32852.40603369361,
+            "0.50": 3198.8395151092477
           }
         },
         "Random": {
           "normalized_log_det": 157.64965342262724,
           "reachability_rank": 26,
-          "input_energy": 282.169823825456,
-          "terminal_error": 0.46165862892062187,
-          "regularized_objective": 2413.4567203941406,
+          "invertible_rank": 26,
+          "input_energy": 282.1698238254548,
+          "terminal_error": 0.46165862892062165,
+          "simulated_terminal_error": 0.46165862892062187,
+          "regularized_objective": 2413.456720394137,
           "exact_target_energy": null,
-          "minimum_terminal_error": 0.2987527557407591,
+          "minimum_terminal_error": 0.2987527557407577,
           "equal_tolerance_energy": {
-            "0.45": 413.56987707565725,
-            "0.50": 93.84591065567116
+            "0.45": 413.5698770756533,
+            "0.50": 93.8459106556701
           }
         }
       },

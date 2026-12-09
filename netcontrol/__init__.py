@@ -14,6 +14,7 @@ from .structural import (
     StructuralControllabilityResult,
     analyze_structural_controllability,
     classify_control_edges,
+    exact_lsb_er_driver_fraction,
     verify_pbh_controllability,
     verify_pbh_input_placement,
 )
@@ -41,6 +42,7 @@ __all__ = [
     "StructuralControllabilityResult",
     "analyze_structural_controllability",
     "classify_control_edges",
+    "exact_lsb_er_driver_fraction",
     "verify_pbh_controllability",
     "verify_pbh_input_placement",
     "compute_controllability_gramian",

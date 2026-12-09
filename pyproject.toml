@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Complex Network Structural Controllability, Submodular Gramian Actuator Selection, and Differentiable Graph Neural Pinning Control"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "MIT"}
+license = "MIT"
 authors = [
     {name = "Ninghan Wen"}
 ]
@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-app = ["streamlit>=1.30.0"]
+app = ["streamlit>=1.30.0", "pandas>=2.0.0"]
 dev = ["pytest>=7.4.0"]
 
 [tool.setuptools.packages.find]

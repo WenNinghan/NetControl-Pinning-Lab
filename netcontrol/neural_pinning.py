@@ -8,13 +8,15 @@ cascade does not enforce the positivity required of chemical concentrations.
 
 from __future__ import annotations
 
-from typing import Dict, List, Tuple
+from typing import Dict, List, Sequence, Tuple
 
 import networkx as nx
 import numpy as np
 import torch
 import torch.nn as nn
 from scipy.integrate import trapezoid
+
+from .structural import _sorted_nodes
 
 
 class GraphNeuralPinningController(nn.Module):
@@ -25,6 +27,10 @@ class GraphNeuralPinningController(nn.Module):
     and static structural node features (normalized in/out strength, driver indicator),
     computes localized message passing over the directed network and outputs bounded
     control actions u_P(t) on the pinned actuator subset P.
+
+    The equilibrium-preserving gate uses the 1-hop neighborhood mean absolute error
+    `adj_norm @ |e|` at pinned nodes, ensuring u(0) = 0 exactly while permitting
+    1-hop feedforward suppression when a pinned node is near zero but its neighbors are perturbed.
     """
 
     def __init__(
@@ -85,20 +91,27 @@ class GraphNeuralPinningController(nn.Module):
         h_pinned = h_cat[:, self.pinned_idx, :]  # (B, |P|, 2H)
         e_pinned = state_error[:, self.pinned_idx]  # (B, |P|)
 
+        # 1-hop neighborhood L1 norm gate: strictly 0 at e == 0, reduces to |e_pinned|
+        # when adj_norm == I (self_only ablation), and allows 1-hop feedforward when e_i == 0.
+        nbhd_err = torch.matmul(
+            self.adj_norm.unsqueeze(0), state_error.abs().unsqueeze(-1)
+        ).squeeze(-1)[:, self.pinned_idx]
+
         u_nn = self.readout(h_pinned).squeeze(-1)  # (B, |P|)
-        u_raw = -torch.relu(self.kp_residual).unsqueeze(0) * e_pinned + u_nn * torch.tanh(
-            e_pinned.abs()
-        )
+        u_raw = -torch.relu(self.kp_residual).unsqueeze(0) * e_pinned + u_nn * torch.tanh(nbhd_err)
         u_out = self.u_max * torch.tanh(u_raw / self.u_max)
         return u_out.squeeze(0) if squeeze_batch else u_out
 
 
 def build_structural_features(
-    G: nx.DiGraph, driver_nodes: List[int]
+    G: nx.DiGraph, driver_nodes: Sequence
 ) -> Tuple[torch.Tensor, torch.Tensor]:
     """Compute normalized adjacency matrix and structural node features for GNN controller."""
-    n = G.number_of_nodes()
-    nodes = list(range(n))
+    nodes = _sorted_nodes(G)
+    n = len(nodes)
+    if n == 0:
+        return torch.zeros((0, 0), dtype=torch.float32), torch.zeros((0, 3), dtype=torch.float32)
+
     W = nx.to_numpy_array(G, nodelist=nodes, weight="weight")
     # Row-normalize incoming + outgoing neighborhood for message passing
     A_sym = W + W.T + np.eye(n)
@@ -146,17 +159,23 @@ def rollout_pinning_torch(
     n_steps: int = 80,
     regime: str = "pollutant_cascade",
 ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Differentiable RK4 rollout of nonlinear pinning control (supports `(N,)` or `(B, N)`)."""
+    """Differentiable RK4 rollout of nonlinear pinning control (supports `(N,)` or `(B, N)`).
+
+    If `getattr(controller_fn, "accepts_step_index", False)` is True, invokes
+    `controller_fn(x_cur, step_idx)` so time-varying policies (e.g. finite-horizon LQR)
+    are stateless and reusable across repeated rollouts.
+    """
     n = A_lin.shape[0]
     dt = horizon / float(n_steps)
     ts = torch.linspace(0.0, horizon, n_steps + 1, dtype=x0.dtype, device=x0.device)
     pin_idx = torch.tensor(pinned_nodes, dtype=torch.long, device=x0.device)
+    step_indexed = bool(getattr(controller_fn, "accepts_step_index", False))
 
     xs = [x0]
     us = []
     x_cur = x0
-    for _ in range(n_steps):
-        u_pin = controller_fn(x_cur)
+    for step_idx in range(n_steps):
+        u_pin = controller_fn(x_cur, step_idx) if step_indexed else controller_fn(x_cur)
         us.append(u_pin)
         if x_cur.ndim == 1:
             u_full = torch.zeros(n, dtype=x_cur.dtype, device=x_cur.device)
@@ -172,7 +191,8 @@ def rollout_pinning_torch(
         x_cur = x_cur + (dt / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
         xs.append(x_cur)
 
-    us.append(controller_fn(x_cur))
+    u_term = controller_fn(x_cur, n_steps) if step_indexed else controller_fn(x_cur)
+    us.append(u_term)
     return ts, torch.stack(xs, dim=0), torch.stack(us, dim=0)
 
 
@@ -185,16 +205,20 @@ def _compute_bolza_cost_torch(
     q_term: float,
 ) -> torch.Tensor:
     """
-    Trapezoidal estimate of the Bolza objective from sampled states and commands:
-        J = int_0^T (q_state ||x(t)||_2^2 + r_ctrl ||u(t)||_2^2) dt + q_term ||x(T)||_2^2
+    Exact ZOH-applied Bolza objective matching piecewise-constant RK4 actuation:
+        J = int_0^T q_state ||x(t)||_2^2 dt + sum_{k=0}^{K-1} dt_k r_ctrl ||u_k||_2^2 + q_term ||x(T)||_2^2
     averaged across batch dimension if `xs` has shape `(T+1, B, N)`.
     """
     x_sq = torch.sum(xs ** 2, dim=-1)  # (T+1,) or (T+1, B)
     u_sq = torch.sum(us ** 2, dim=-1)  # (T+1,) or (T+1, B)
     ise = torch.trapezoid(x_sq, ts, dim=0)
-    ctrl_e = torch.trapezoid(u_sq, ts, dim=0)
+    dt = ts[1:] - ts[:-1]
+    if u_sq.ndim == 2:
+        applied_e = torch.sum(dt[:, None] * u_sq[:-1], dim=0)
+    else:
+        applied_e = torch.sum(dt * u_sq[:-1], dim=0)
     term = x_sq[-1]
-    total = q_state * ise + r_ctrl * ctrl_e + q_term * term
+    total = q_state * ise + r_ctrl * applied_e + q_term * term
     return torch.mean(total)
 
 
@@ -211,23 +235,58 @@ def training_initial_states(x0: np.ndarray, count: int, seed: int) -> torch.Tens
 
 
 def fit_pinning_feedback(
-    controller: nn.Module, A: torch.Tensor, pinned_nodes: List[int], train_x: torch.Tensor,
-    horizon: float, n_steps: int, epochs: int, lr: float, q_state: float, r_ctrl: float,
-    q_term: float, regime: str,
+    controller: nn.Module,
+    A: torch.Tensor,
+    pinned_nodes: List[int],
+    train_x: torch.Tensor,
+    horizon: float,
+    n_steps: int,
+    epochs: int,
+    lr: float,
+    q_state: float,
+    r_ctrl: float,
+    q_term: float,
+    regime: str,
 ) -> List[float]:
-    """Fit a bounded feedback model on the fixed ensemble; track its reference loss."""
+    """
+    Fit a bounded feedback model on the fixed training ensemble using Adam with a
+    cosine learning-rate schedule and best-checkpoint restoration.
+
+    Returns the per-epoch ensemble mean training Bolza loss history (matching the exact
+    objective minimized by Adam) and restores the lowest-loss parameter state.
+    """
+    if epochs < 1:
+        raise ValueError(f"epochs must be >= 1, got {epochs}")
     optimizer = torch.optim.Adam(controller.parameters(), lr=lr)
-    losses = []
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=max(1, epochs), eta_min=lr * 0.05
+    )
+
+    with torch.no_grad():
+        init_rollout = rollout_pinning_torch(A, train_x, pinned_nodes, controller, horizon, n_steps, regime)
+        best_loss = float(_compute_bolza_cost_torch(*init_rollout, q_state, r_ctrl, q_term).item())
+        best_state = {k: v.detach().clone() for k, v in controller.state_dict().items()}
+
+    losses: List[float] = []
     for _ in range(epochs):
+        controller.train()
         optimizer.zero_grad()
         rollout = rollout_pinning_torch(A, train_x, pinned_nodes, controller, horizon, n_steps, regime)
         loss = _compute_bolza_cost_torch(*rollout, q_state, r_ctrl, q_term)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(controller.parameters(), max_norm=5.0)
         optimizer.step()
+        scheduler.step()
+
         with torch.no_grad():
-            ref = rollout_pinning_torch(A, train_x[0], pinned_nodes, controller, horizon, n_steps, regime)
-            losses.append(float(_compute_bolza_cost_torch(*ref, q_state, r_ctrl, q_term).item()))
+            eval_rollout = rollout_pinning_torch(A, train_x, pinned_nodes, controller, horizon, n_steps, regime)
+            cur_loss = float(_compute_bolza_cost_torch(*eval_rollout, q_state, r_ctrl, q_term).item())
+            losses.append(cur_loss)
+            if np.isfinite(cur_loss) and cur_loss < best_loss:
+                best_loss = cur_loss
+                best_state = {k: v.detach().clone() for k, v in controller.state_dict().items()}
+
+    controller.load_state_dict(best_state)
     controller.eval()
     return losses
 
@@ -248,23 +307,46 @@ def train_neural_pinning_controller(
     n_train_inits: int = 8,
     regime: str = "pollutant_cascade",
     seed: int = 42,
+    hidden_dim: int = 32,
+    u_max: float = 6.0,
 ) -> Tuple[GraphNeuralPinningController, List[float]]:
     """Train bounded one-hop neural feedback by differentiating the simulated trajectories."""
     torch.manual_seed(seed)
     adj, features = build_structural_features(G, driver_nodes)
-    controller = GraphNeuralPinningController(G.number_of_nodes(), pinned_nodes, adj, features)
+    controller = GraphNeuralPinningController(
+        G.number_of_nodes(),
+        pinned_nodes,
+        adj,
+        features,
+        hidden_dim=hidden_dim,
+        u_max=u_max,
+    )
     train_x = training_initial_states(x0, n_train_inits, seed)
-    losses = fit_pinning_feedback(controller, torch.as_tensor(A, dtype=torch.float32), pinned_nodes,
-                                  train_x, horizon, n_steps, epochs, lr, q_state, r_ctrl, q_term, regime)
+    losses = fit_pinning_feedback(
+        controller,
+        torch.as_tensor(A, dtype=torch.float32),
+        pinned_nodes,
+        train_x,
+        horizon,
+        n_steps,
+        epochs,
+        lr,
+        q_state,
+        r_ctrl,
+        q_term,
+        regime,
+    )
     return controller, losses
 
 
 def sampled_pinning_metrics(t, xs, us, q_state, r_ctrl, q_term):
-    """Score (time, batch, channel) trajectories using the benchmark's sampled-cost convention.
+    """Score (time, batch, channel) trajectories using exact ZOH applied input energy.
 
-    RK4 holds a command fixed during each step. For historical comparability the
-    reported cost samples the policy at both endpoints and uses trapezoidal sums.
-    'applied_input_energy' separately integrates the zero-order-held commands exactly.
+    RK4 holds each command `u_k` constant across `[t_k, t_{k+1}]`. Accordingly,
+    `applied_input_energy = sum_k dt_k ||u_k||_2^2` enters `running_j` and `total_j`,
+    ensuring no unapplied terminal command `u(T)` distorts policy rankings.
+    `control_energy` (trapezoidal integral of sampled endpoints) is retained as a
+    diagnostic field.
     """
     x = np.asarray(xs, dtype=np.float64)
     u = np.asarray(us, dtype=np.float64)
@@ -274,13 +356,17 @@ def sampled_pinning_metrics(t, xs, us, q_state, r_ctrl, q_term):
     ise = trapezoid(x_sq, t, axis=0)
     energy = trapezoid(u_sq, t, axis=0)
     applied_energy = (np.diff(t)[:, None] * u_sq[:-1]).sum(axis=0)
-    running = q_state * ise + r_ctrl * energy
+    running = q_state * ise + r_ctrl * applied_energy
     held_below = np.logical_and.accumulate((x_sq <= 0.15 ** 2 * x_sq[0])[::-1], axis=0)[::-1]
     settled = np.where(held_below.any(axis=0), t[held_below.argmax(axis=0)], np.nan)
     return {
-        "ise_state": ise, "control_energy": energy, "applied_input_energy": applied_energy,
-        "running_j": running, "total_j": running + q_term * x_sq[-1],
-        "terminal_norm": np.sqrt(x_sq[-1]), "minimum_coordinate": x.min(axis=(0, 2)),
+        "ise_state": ise,
+        "control_energy": energy,
+        "applied_input_energy": applied_energy,
+        "running_j": running,
+        "total_j": running + q_term * x_sq[-1],
+        "terminal_norm": np.sqrt(x_sq[-1]),
+        "minimum_coordinate": x.min(axis=(0, 2)),
         "settling_time": settled,
     }
 
@@ -303,8 +389,8 @@ def simulate_nonlinear_pinning(
 ) -> Dict[str, np.ndarray | float]:
     """
     Evaluate a pinning control law on the nonlinear complex network and return
-    trajectories and sampled trapezoidal Bolza cost metrics:
-        J = int_0^T (q_state ||x(t)||_2^2 + r_ctrl ||u(t)||_2^2) dt + q_term ||x(T)||_2^2.
+    trajectories and ZOH-applied Bolza cost metrics:
+        J = int_0^T q_state ||x(t)||_2^2 dt + sum_k dt_k r_ctrl ||u_k||_2^2 + q_term ||x(T)||_2^2.
     """
     A_t = torch.tensor(A, dtype=torch.float32)
     x0_t = torch.tensor(x0, dtype=torch.float32)
@@ -318,14 +404,16 @@ def simulate_nonlinear_pinning(
             u_raw = -kp_linear * x[pin_idx]
             return u_max * torch.tanh(u_raw / u_max)
     elif mode == "lqr_pinning":
-        assert K_lqr is not None, "K_lqr required for lqr_pinning mode"
+        if K_lqr is None:
+            raise ValueError("K_lqr is required for lqr_pinning mode")
         K_t = torch.tensor(K_lqr, dtype=torch.float32)
 
         def ctrl_fn(x: torch.Tensor) -> torch.Tensor:
             u_raw = -torch.matmul(K_t, x)
             return u_max * torch.tanh(u_raw / u_max)
     elif mode == "gnn_pinning":
-        assert gnn_controller is not None, "gnn_controller required for gnn_pinning mode"
+        if gnn_controller is None:
+            raise ValueError("gnn_controller is required for gnn_pinning mode")
         gnn_controller.eval()
 
         def ctrl_fn(x: torch.Tensor) -> torch.Tensor:

@@ -7,7 +7,7 @@ Selection, and Continuous-Time Algebraic Riccati LQR.
 from __future__ import annotations
 
 import heapq
-from typing import Dict, List, Literal, Tuple
+from typing import Any, Dict, List, Literal, Sequence, Tuple
 
 import networkx as nx
 import numpy as np
@@ -15,13 +15,20 @@ from scipy.linalg import expm, solve_continuous_are, solve_continuous_lyapunov
 from scipy.optimize import brentq
 from scipy.special import expit
 
+from .structural import _sorted_nodes
 
-def build_input_matrix(n_nodes: int, actuator_nodes: List[int]) -> np.ndarray:
+
+def build_input_matrix(n_nodes: int, actuator_nodes: Sequence[int]) -> np.ndarray:
     """Create B matrix in R^{N x M} with unit columns at selected actuator nodes."""
+    if n_nodes < 0:
+        raise ValueError(f"n_nodes must be non-negative, got {n_nodes}")
     m = len(actuator_nodes)
     B = np.zeros((n_nodes, m), dtype=float)
     for j, node in enumerate(actuator_nodes):
-        B[int(node), j] = 1.0
+        idx = int(node)
+        if idx < 0 or idx >= n_nodes:
+            raise ValueError(f"Actuator index {idx} out of bounds for n_nodes={n_nodes}")
+        B[idx, j] = 1.0
     return B
 
 
@@ -140,7 +147,21 @@ def gramian_metrics(W: np.ndarray, reg: float = 1e-6) -> Dict[str, float]:
     raw volumetric `log_det = log det(W_c + reg * I)` and the normalized non-negative
     monotone submodular gain `normalized_log_det = log det(I + reg^{-1} W_c) >= 0`.
     """
+    if not np.isfinite(reg) or reg <= 0.0:
+        raise ValueError(f"reg must be finite and strictly positive, got {reg}")
+    if W.ndim != 2 or W.shape[0] != W.shape[1]:
+        raise ValueError(f"W must be a square 2D matrix, got shape {W.shape}")
     n = W.shape[0]
+    if n == 0:
+        return {
+            "lambda_min": 0.0,
+            "lambda_max": 0.0,
+            "trace": 0.0,
+            "log_det": 0.0,
+            "normalized_log_det": 0.0,
+            "mean_inverse_eig": 0.0,
+            "condition_number": 1.0,
+        }
     eigvals = np.linalg.eigvalsh(W)
     eigvals_clipped = np.maximum(eigvals, 0.0)
     lam_min = float(eigvals_clipped[0])
@@ -164,7 +185,7 @@ def gramian_metrics(W: np.ndarray, reg: float = 1e-6) -> Dict[str, float]:
 def _reachability_factor(A: np.ndarray, B: np.ndarray, horizon: float) -> np.ndarray:
     """Square root L with W = L L.T; retain weak directions before squaring singular values."""
     n = A.shape[0]
-    if horizon == 0 or not B.size:
+    if n == 0 or horizon == 0 or not B.size:
         return np.empty((n, 0))
     # Scale the base interval to ||Ah||_1 <= 0.5 for Gauss-Legendre quadrature.
     scale = max(1.0, 2.0 * horizon * np.linalg.norm(A, ord=1))
@@ -227,32 +248,80 @@ def minimum_energy_trajectory(
     With reg > 0 minimize integral ||u||^2 dt + ||x(T)-xf||^2/reg.
     The legacy key energy now aliases input_energy (the actual input integral);
     its former, penalty-inclusive value is returned as regularized_objective.
-    With reg == 0 enforce an exact endpoint and raise for an unreachable target.
-    Numerical reachability uses the SVD of a square-root endpoint Gramian.
+    With reg == 0 enforce an exact endpoint and raise for an unreachable or
+    numerically non-invertible target (modes below sqrt(eps) * sigma_max).
+    Always computes and returns `simulated_terminal_error = ||x(T) - xf||_2`
+    from the forward-integrated trajectory to guard against catastrophic cancellation.
     """
     if not np.isfinite(horizon) or not np.isfinite(reg) or horizon < 0 or reg < 0 or n_steps < 1:
         raise ValueError("Require horizon >= 0, reg >= 0 and n_steps >= 1")
     n = A.shape[0]
+    m = B.shape[1] if B.ndim == 2 else 0
+    if n == 0:
+        ts = np.linspace(0.0, horizon, n_steps + 1)
+        metric_reg = reg if reg > 0 else 1e-6
+        return {
+            "t": ts, "x": np.zeros((n_steps + 1, 0)), "u": np.zeros((n_steps + 1, m)),
+            "energy": 0.0, "input_energy": 0.0,
+            "terminal_error": 0.0, "simulated_terminal_error": 0.0,
+            "terminal_penalty": 0.0, "regularized_objective": 0.0,
+            "reachability_rank": 0, "rank_tolerance": 0.0,
+            "invertible_rank": 0, "invertible_tolerance": 0.0,
+            "conditioning_ok": True,
+            "exact_target_reachable": True, "exact_target_energy": 0.0,
+            "minimum_terminal_error": 0.0, "endpoint_numerical_atol": 0.0,
+            "tolerance_comparison": [
+                {"tolerance": float(tol), "feasible": True, "input_energy": 0.0, "terminal_error": 0.0}
+                for tol in endpoint_tolerances
+            ],
+            "gramian_metric_regularization": metric_reg,
+            "gramian_metrics": gramian_metrics(np.zeros((0, 0)), reg=metric_reg),
+        }
+
     delta = xf - expm(A * horizon) @ x0
     factor = _reachability_factor(A, B, horizon)
-    basis, values, _ = np.linalg.svd(factor, full_matrices=False)
+    basis_full, values, _ = np.linalg.svd(factor, full_matrices=False)
     sigma_max = float(values.max()) if values.size else 0.0
-    rank_tol = max(factor.shape) * np.finfo(float).eps * sigma_max
+    eps = np.finfo(float).eps
+    rank_tol = max(factor.shape) * eps * sigma_max
+    invertible_tol = float(np.sqrt(eps) * sigma_max)
+
     keep = values > rank_tol
-    basis, gains = basis[:, keep], values[keep]
+    basis, gains = basis_full[:, keep], values[keep]
     coordinates = basis.T @ delta
     error_floor = float(np.linalg.norm(delta - basis @ coordinates))
-    endpoint_atol = 64 * n * np.finfo(float).eps * float(np.linalg.norm(delta))
-    reachable = error_floor <= endpoint_atol
-    exact_energy = float(np.linalg.norm(coordinates / gains)**2) if reachable else None
-    if reg == 0 and not reachable:
-        raise ValueError("The exact target is outside the numerical reachable subspace")
+    endpoint_atol = 64 * n * eps * float(np.linalg.norm(delta))
+    subspace_reachable = error_floor <= endpoint_atol
 
-    coefficients = coordinates / (gains**2 + reg)
-    multiplier = basis @ coefficients
-    input_energy = float(np.linalg.norm(gains * coefficients)**2)
-    terminal_error = float(np.hypot(error_floor, np.linalg.norm(reg * coefficients)))
+    # Modes with sigma <= sqrt(eps) * sigma_max correspond to Gramian eigenvalues
+    # lambda = sigma^2 <= eps * lambda_max and cannot be inverted safely in float64.
+    inv_keep = values > invertible_tol
+    inv_basis, inv_gains = basis_full[:, inv_keep], values[inv_keep]
+    inv_coordinates = inv_basis.T @ delta
+    inv_error_floor = float(np.linalg.norm(delta - inv_basis @ inv_coordinates))
+    invertible_reachable = inv_error_floor <= endpoint_atol
+
+    exact_energy = float(np.linalg.norm(inv_coordinates / inv_gains)**2) if invertible_reachable else None
+    if reg == 0:
+        if not subspace_reachable:
+            raise ValueError("The exact target is outside the numerical reachable subspace")
+        if not invertible_reachable:
+            raise ValueError(
+                "The exact target requires ill-conditioned Gramian modes below "
+                "sqrt(eps) * sigma_max; use reg > 0 for numerically stable steering."
+            )
+        active_basis, active_gains, active_coords = inv_basis, inv_gains, inv_coordinates
+        active_floor = inv_error_floor
+    else:
+        active_basis, active_gains, active_coords = basis, gains, coordinates
+        active_floor = error_floor
+
+    coefficients = active_coords / (active_gains**2 + reg)
+    multiplier = active_basis @ coefficients
+    input_energy = float(np.linalg.norm(active_gains * coefficients)**2)
+    terminal_error = float(np.hypot(active_floor, np.linalg.norm(reg * coefficients)))
     terminal_penalty = terminal_error**2 / reg if reg > 0 else 0.0
+
     ts = np.linspace(0.0, horizon, n_steps + 1)
     dt = horizon / n_steps
     transition = expm(A * dt)
@@ -266,14 +335,29 @@ def minimum_energy_trajectory(
     for idx in range(n_steps):
         xs[idx + 1] = transition @ xs[idx] + step_gramian @ costates[idx + 1]
 
+    simulated_terminal_error = float(np.linalg.norm(xs[-1] - xf))
+    ref_scale = max(1.0, float(np.linalg.norm(delta)), terminal_error)
+    conditioning_ok = bool(abs(simulated_terminal_error - terminal_error) <= max(1e-5, 1e-3 * ref_scale))
+    if reg == 0 and not conditioning_ok:
+        raise ValueError(
+            f"Simulated terminal error ({simulated_terminal_error:.3e}) diverged from "
+            f"analytical residual ({terminal_error:.3e}) under reg=0 due to Gramian "
+            "ill-conditioning; use reg > 0."
+        )
+
     metric_reg = reg if reg > 0 else 1e-6
     return {
         "t": ts, "x": xs, "u": costates @ B,
         "energy": input_energy, "input_energy": input_energy,
-        "terminal_error": terminal_error, "terminal_penalty": terminal_penalty,
+        "terminal_error": terminal_error,
+        "simulated_terminal_error": simulated_terminal_error,
+        "terminal_penalty": terminal_penalty,
         "regularized_objective": input_energy + terminal_penalty,
         "reachability_rank": int(gains.size), "rank_tolerance": rank_tol,
-        "exact_target_reachable": bool(reachable), "exact_target_energy": exact_energy,
+        "invertible_rank": int(inv_gains.size), "invertible_tolerance": invertible_tol,
+        "conditioning_ok": conditioning_ok,
+        "exact_target_reachable": bool(invertible_reachable),
+        "exact_target_energy": exact_energy,
         "minimum_terminal_error": error_floor, "endpoint_numerical_atol": endpoint_atol,
         "tolerance_comparison": [
             _matched_endpoint(tol, gains, coordinates, error_floor, endpoint_atol)
@@ -300,15 +384,33 @@ def select_actuators_submodular(
 
     Because W_c(S, T) = sum_{i in S} W_i(T) is modular in S and X -> log det(X) is operator
     concave on the positive-definite cone, tilde{F}(S) is normalized, non-negative, monotone
-    non-decreasing, and submodular (Summers, Cortesi & Lygeros, IEEE TCNS 2016), guaranteeing
-    tilde{F}(S_greedy) >= (1 - 1/e) tilde{F}(S*).
+    non-decreasing, and submodular (Summers, Cortesi & Lygeros, IEEE TCNS 2016). For an empty
+    mandatory set, greedy attains tilde{F}(S_greedy) >= (1 - 1/e) tilde{F}(S*); when
+    `mandatory_nodes` M is non-empty, the (1 - 1/e) approximation guarantee applies to the
+    residual marginal gain tilde{F}(S cup M) - tilde{F}(M) over the remaining K - |M| slots.
 
     Uses CELF Lazy Greedy acceleration (Minoux, 1978) with a max-heap priority queue of
-    marginal-gain upper bounds `Delta(i | S)` when `use_lazy=True`, returning the greedy selection
-    with fewer evaluations when the stored upper bounds prune candidates.
+    marginal-gain upper bounds `Delta(i | S)` when `use_lazy=True`.
     """
+    if not np.isfinite(reg) or reg <= 0.0:
+        raise ValueError(f"reg must be finite and strictly positive, got {reg}")
+    if not np.isfinite(horizon) or horizon < 0.0:
+        raise ValueError(f"horizon must be finite and non-negative, got {horizon}")
+    if budget_k < 0:
+        raise ValueError(f"budget_k must be non-negative, got {budget_k}")
+
     n = A.shape[0]
-    budget_k = min(max(1, budget_k), n)
+    if mandatory_nodes:
+        for node in mandatory_nodes:
+            idx = int(node)
+            if idx < 0 or idx >= n:
+                raise ValueError(f"Mandatory node {idx} out of bounds for n={n}")
+
+    budget_k = min(int(budget_k), n)
+    if n == 0 or budget_k == 0:
+        metrics = gramian_metrics(np.zeros((n, n), dtype=float), reg=reg)
+        metrics["num_marginal_evals"] = 0.0
+        return [], metrics
 
     single_gramians = [
         compute_controllability_gramian(A, build_input_matrix(n, [i]), horizon=horizon)
@@ -316,19 +418,21 @@ def select_actuators_submodular(
     ]
 
     selected: List[int] = []
-    W_accum = reg * np.eye(n, dtype=float)
+    W_sum = np.zeros((n, n), dtype=float)
+    reg_eye = reg * np.eye(n, dtype=float)
 
     if mandatory_nodes:
         for node in mandatory_nodes:
-            if len(selected) < budget_k and int(node) not in selected:
-                selected.append(int(node))
-                W_accum = W_accum + single_gramians[int(node)]
+            idx = int(node)
+            if len(selected) < budget_k and idx not in selected:
+                selected.append(idx)
+                W_sum = W_sum + single_gramians[idx]
 
     def _logdet_psd(mat: np.ndarray) -> float:
         sign, val = np.linalg.slogdet(mat)
         return float(val) if sign > 0 else -1e9
 
-    curr_val = _logdet_psd(W_accum)
+    curr_val = _logdet_psd(W_sum + reg_eye)
     remaining = [i for i in range(n) if i not in selected]
     n_evals = 0
 
@@ -336,7 +440,7 @@ def select_actuators_submodular(
         # Min-heap over (-marginal_gain_upper_bound, candidate_node_idx, step_evaluated)
         heap: List[Tuple[float, int, int]] = []
         for cand in remaining:
-            gain = _logdet_psd(W_accum + single_gramians[cand]) - curr_val
+            gain = _logdet_psd(W_sum + reg_eye + single_gramians[cand]) - curr_val
             n_evals += 1
             heapq.heappush(heap, (-gain, cand, 0))
 
@@ -346,11 +450,11 @@ def select_actuators_submodular(
             if eval_step == step_idx:
                 # Upper bound is exact at current step -> guaranteed argmax by submodularity!
                 selected.append(cand)
-                W_accum = W_accum + single_gramians[cand]
+                W_sum = W_sum + single_gramians[cand]
                 curr_val = curr_val - neg_gain
                 step_idx += 1
             else:
-                new_val = _logdet_psd(W_accum + single_gramians[cand])
+                new_val = _logdet_psd(W_sum + reg_eye + single_gramians[cand])
                 n_evals += 1
                 exact_gain = new_val - curr_val
                 heapq.heappush(heap, (-exact_gain, cand, step_idx))
@@ -359,18 +463,17 @@ def select_actuators_submodular(
             best_node = remaining[0]
             best_val = -np.inf
             for cand in remaining:
-                val = _logdet_psd(W_accum + single_gramians[cand])
+                val = _logdet_psd(W_sum + reg_eye + single_gramians[cand])
                 n_evals += 1
                 if val > best_val:
                     best_val = val
                     best_node = cand
             selected.append(best_node)
-            W_accum = W_accum + single_gramians[best_node]
+            W_sum = W_sum + single_gramians[best_node]
             curr_val = best_val
             remaining.remove(best_node)
 
-    W_final = W_accum - reg * np.eye(n, dtype=float)
-    metrics = gramian_metrics(W_final, reg=reg)
+    metrics = gramian_metrics(W_sum, reg=reg)
     metrics["num_marginal_evals"] = float(n_evals)
     return selected, metrics
 
@@ -383,37 +486,51 @@ def select_actuators_baseline(
     horizon: float = 2.0,
     reg: float = 1e-5,
     seed: int = 42,
-) -> Tuple[List[int], Dict[str, float]]:
+) -> Tuple[List[Any], Dict[str, float]]:
     """
     Select k actuator nodes using classical network centrality heuristics
     ('out_degree', 'betweenness', 'pagerank', 'random') and evaluate Gramian metrics.
     Note: 'pagerank' runs on G.reverse() to rank upstream broadcast influence authority.
     """
-    n = G.number_of_nodes()
-    budget_k = min(max(1, budget_k), n)
-    nodes = sorted(G.nodes())
+    if not np.isfinite(reg) or reg <= 0.0:
+        raise ValueError(f"reg must be finite and strictly positive, got {reg}")
+    if not np.isfinite(horizon) or horizon < 0.0:
+        raise ValueError(f"horizon must be finite and non-negative, got {horizon}")
+    if budget_k < 0:
+        raise ValueError(f"budget_k must be non-negative, got {budget_k}")
+
+    nodes = _sorted_nodes(G)
+    n = len(nodes)
+    budget_k = min(int(budget_k), n)
+    if n == 0 or budget_k == 0:
+        return [], gramian_metrics(np.zeros((n, n), dtype=float), reg=reg)
+
+    node_to_idx = {u: idx for idx, u in enumerate(nodes)}
 
     if strategy == "out_degree":
         scores = dict(G.out_degree(weight="weight"))
-        ranked = sorted(nodes, key=lambda u: (-scores[u], u))
+        ranked = sorted(nodes, key=lambda u: (-scores[u], node_to_idx[u]))
         selected = ranked[:budget_k]
     elif strategy == "betweenness":
         scores = nx.betweenness_centrality(G)
-        ranked = sorted(nodes, key=lambda u: (-scores[u], u))
+        ranked = sorted(nodes, key=lambda u: (-scores[u], node_to_idx[u]))
         selected = ranked[:budget_k]
     elif strategy == "pagerank":
         scores = nx.pagerank(G.reverse(copy=True))
-        ranked = sorted(nodes, key=lambda u: (-scores[u], u))
+        ranked = sorted(nodes, key=lambda u: (-scores[u], node_to_idx[u]))
         selected = ranked[:budget_k]
     elif strategy == "random":
         rng = np.random.default_rng(seed)
-        selected = rng.choice(nodes, size=budget_k, replace=False).tolist()
+        chosen_idx = rng.choice(n, size=budget_k, replace=False).tolist()
+        selected = [nodes[i] for i in chosen_idx]
     else:
         raise ValueError(f"Unknown baseline strategy: {strategy}")
 
-    B = build_input_matrix(n, selected)
+    selected_idx = [node_to_idx[u] for u in selected]
+    B = build_input_matrix(n, selected_idx)
     W = compute_controllability_gramian(A, B, horizon=horizon)
-    return [int(x) for x in selected], gramian_metrics(W, reg=reg)
+    out_nodes = [int(x) if isinstance(x, (int, np.integer)) else x for x in selected]
+    return out_nodes, gramian_metrics(W, reg=reg)
 
 
 def solve_lqr_controller(

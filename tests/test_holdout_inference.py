@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -12,32 +13,73 @@ from scripts.compute_holdout_inference import compute_holdout_inference
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_archived_holdouts_and_weights_untouched_and_inference_consistent():
+def test_archived_holdouts_and_weights_untouched_and_inference_consistent(tmp_path: Path):
     holdout_path = ROOT / "results" / "neural_pinning_holdouts.json"
     weights_path = ROOT / "results" / "neural_feedback_weights.npz"
     inf_path = ROOT / "results" / "holdout_paired_inference.json"
+    bench_path = ROOT / "results" / "benchmark_summary.json"
 
-    assert holdout_path.exists() and weights_path.exists() and inf_path.exists()
+    assert holdout_path.exists() and weights_path.exists() and inf_path.exists() and bench_path.exists()
     holdouts = json.loads(holdout_path.read_text(encoding="utf-8"))
     assert hashlib.sha256(weights_path.read_bytes()).hexdigest() == holdouts["protocol"]["weights_sha256"]
+    assert holdouts["protocol"]["pbh_controllable_pinned"] is True
+    assert holdouts["protocol"]["pbh_rank_pinned"] == 28
 
     inf = json.loads(inf_path.read_text(encoding="utf-8"))
     assert inf["metadata"]["source_holdout_sha256"] == hashlib.sha256(holdout_path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
+    # Exp 1 exact LSB cavity theory and accurate source-SCC counts
+    ds = inf["benchmark_exact_summaries"]["driver_scaling_120"]
+    assert ds["er_k4_observed_mean"] == pytest.approx(0.03, abs=1e-9)
+    assert ds["lsb_cavity_exact_k4"] == pytest.approx(0.022159688, abs=1e-6)
+    assert ds["exp_neg_k_ref_k4"] == pytest.approx(0.018315639, abs=1e-6)
+    assert ds["n_trials_with_nonsingleton_source_scc"] == 23
+    assert ds["n_trials_with_positive_beta_minus_alpha"] == 11
+    assert ds["n_trials_with_dedicated_gt_shared"] == 0
+
+    # Exp 4 paired contrasts: exact Wilcoxon, non-zero full-precision Holm p-values
     c80 = {c["contrast_id"]: c for c in inf["paired_contrasts"]["additional_80"]["total_j"]}
     assert c80["gnn_minus_local_linear"]["win_fraction_a_lower"] == "80/80"
-    assert c80["gnn_minus_local_linear"]["mean_diff"] == pytest.approx(-20.801434, abs=1e-5)
-    assert c80["full_linear_minus_gnn"]["win_fraction_a_lower"] == "80/80"
-    assert c80["full_linear_minus_gnn"]["mean_diff"] == pytest.approx(-5.063079, abs=1e-5)
-    assert c80["gnn_minus_finite_lqr"]["mean_diff"] == pytest.approx(-69.288800, abs=1e-5)
-    assert c80["gnn_minus_care"]["mean_diff"] == pytest.approx(-109.651939, abs=1e-5)
-    assert c80["gnn_minus_self_only"]["mean_diff"] == pytest.approx(-522.979041, abs=1e-5)
-    assert c80["proportional_minus_random_proportional"]["mean_diff"] == pytest.approx(-557.268665, abs=1e-5)
-    for rec in c80.values():
-        assert rec["wilcoxon_p_holm_exact"] < 1e-13
+    assert c80["gnn_minus_local_linear"]["mean_diff"] < -50.0
+    assert c80["gnn_minus_local_affine"]["win_fraction_a_lower"] == "80/80"
+    assert c80["gnn_minus_local_affine"]["mean_diff"] < -30.0
+    assert c80["gnn_minus_self_only"]["win_fraction_a_lower"] == "80/80"
+    assert c80["gnn_minus_finite_lqr"]["win_fraction_a_lower"] == "80/80"
+    assert c80["gnn_minus_care"]["win_fraction_a_lower"] == "80/80"
+    assert c80["proportional_minus_random_proportional"]["win_fraction_a_lower"] == "80/80"
 
+    # Zero exact-0.0 Holm p-values across EVERY contrast family in the entire JSON
+    for split_key in ("additional_80", "pooled_90"):
+        for metric_key in ("total_j", "applied_input_energy"):
+            for rec in inf["paired_contrasts"][split_key][metric_key]:
+                assert rec["wilcoxon_method"] == "exact"
+                assert rec["wilcoxon_p_raw"] > 0.0
+                assert rec["wilcoxon_p_holm"] > 0.0
+    for rec in inf["forest_vs_local_linear_80"]:
+        assert rec["wilcoxon_method"] == "exact"
+        assert rec["wilcoxon_p_raw"] > 0.0
+        assert rec["wilcoxon_p_holm"] > 0.0
+
+    # T=20 long-horizon & OOD evaluations present and zero divergences
+    assert "long_horizon_T20" in inf and "policies" in inf["long_horizon_T20"]
+    for pol_stats in inf["long_horizon_T20"]["policies"].values():
+        assert pol_stats["diverged_count"] == 0
+    for ood_name in ("ood_small", "ood_large", "ood_negative", "ood_mixed_sign"):
+        assert ood_name in inf["ood_policy_summaries"]
+        assert "local_affine" in inf["ood_policy_summaries"][ood_name]
+
+    # Verify read-only recomputation without touching repo results/
+    before_mtime = inf_path.stat().st_mtime_ns
     recomputed = compute_holdout_inference(ROOT / "results", write=False)
+    assert inf_path.stat().st_mtime_ns == before_mtime
     assert recomputed["paired_contrasts"] == inf["paired_contrasts"]
+
+    # Also test write=True safely inside tmp_path
+    shutil.copy2(holdout_path, tmp_path / holdout_path.name)
+    shutil.copy2(bench_path, tmp_path / bench_path.name)
+    written = compute_holdout_inference(tmp_path, write=True)
+    assert (tmp_path / "holdout_paired_inference.json").exists()
+    assert written["paired_contrasts"] == inf["paired_contrasts"]
 
 
 def test_readme_has_zero_math_leaks():

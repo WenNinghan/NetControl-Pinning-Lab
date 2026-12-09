@@ -1,11 +1,13 @@
-"""Reproduce four experiments on synthetic directed networks.
+"""Reproduce four experiments on synthetic directed networks via an acyclic 3-stage pipeline:
 
-The WRM print-native figures and machine-readable records cover structural input wiring,
-finite-horizon actuator selection, and bounded feedback on held-out initial states.
+  Stage 1: Compute all four experiments and write JSON/CSV artifacts to results/.
+  Stage 2: Compute paired statistical inference (holdout_paired_inference.json).
+  Stage 3: Render all four 600-DPI editorial figures into assets/.
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import shutil
@@ -28,6 +30,7 @@ from netcontrol import (
     build_continuous_system_matrix,
     classify_control_edges,
     erdos_renyi_directed,
+    exact_lsb_er_driver_fraction,
     minimum_energy_trajectory,
     reaction_cascade_network,
     scale_free_directed,
@@ -54,8 +57,8 @@ def configure_mpl_style() -> None:
     apply_editorial_rc()
 
 
-def run_scaling_law_experiment(assets_dir: Path) -> dict:
-    """Finite graph sample: input-channel fraction and illustrative exponential reference."""
+def compute_scaling_law_experiment() -> dict:
+    """Stage 1 / Exp 1: Finite graph sample input-channel fraction vs exact LSB cavity theory & exp(-<k_out>)."""
     k_values = [1.0, 1.5, 2.0, 3.0, 4.0, 5.5, 7.0, 9.0]
     n_nodes = 120
     n_trials = 5
@@ -64,9 +67,11 @@ def run_scaling_law_experiment(assets_dir: Path) -> dict:
         "Scale-Free (γ=2.8, Moderate)",
         "Erdős–Rényi (Random)",
     ]
-    reference = "Reference: exp(-<k>/2)"
-    curves = {key: [] for key in [*families, reference]}
+    curves = {key: [] for key in families}
+    exp_ref: list[float] = []
+    lsb_ref: list[float] = []
     trials = []
+
     for k in k_values:
         summaries = {key: [] for key in families}
         for trial in range(n_trials):
@@ -78,44 +83,53 @@ def run_scaling_law_experiment(assets_dir: Path) -> dict:
             ]
             for family, graph_seed, graph in samples:
                 result = analyze_structural_controllability(graph)
+                matching_size = len(result.matching_pairs)
+                m_def = n_nodes - matching_size
+                nonsingleton_sccs = sum(1 for comp in result.source_components if len(comp) > 1)
+                max_scc_size = max((len(comp) for comp in result.source_components), default=0)
+                beta_minus_alpha = result.n_drivers - m_def
+
                 summaries[family].append(result.minimum_input_channels / n_nodes)
                 trials.append({
                     "family": family,
                     "target_mean_out_degree": k,
                     "seed": graph_seed,
                     "n_edges": graph.number_of_edges(),
+                    "matching_size": matching_size,
+                    "matching_deficiency_m": m_def,
+                    "n_source_sccs_beta": len(result.source_components),
+                    "n_nonsingleton_source_sccs": nonsingleton_sccs,
+                    "max_source_scc_size": max_scc_size,
+                    "beta_minus_alpha": beta_minus_alpha,
                     "minimum_input_channels": result.minimum_input_channels,
                     "minimum_dedicated_sites": result.n_drivers,
                 })
         for family, values in summaries.items():
             curves[family].append((float(np.mean(values)), float(np.std(values))))
-        curves[reference].append((float(np.exp(-0.5 * k)), 0.0))
+        # mean_degree k is <k_out> = <k_in> = <k_total>/2, so LSB asymptotic exp(-<k_total>/2) = exp(-k)
+        exp_ref.append(float(np.exp(-k)))
+        lsb_ref.append(exact_lsb_er_driver_fraction(k))
 
-    exp1_summary = {
+    return {
         "k_values": k_values,
         "n_nodes": n_nodes,
         "n_trials_per_family_per_degree": n_trials,
+        "degree_convention": "target_mean_out_degree c = <k_out> = <k_in> = <k_total>/2",
         "plotted_quantity": "Minimum independent input channels / n_nodes (shared wiring permitted)",
         "shading": "One descriptive standard deviation across the five sampled graphs",
-        "exponential_reference": [m for m, _ in curves[reference]],
+        "exponential_reference_formula": "exp(-c) = exp(-<k_total>/2)",
+        "exponential_reference": exp_ref,
+        "lsb_cavity_exact_formula": "z1 = exp(-c*z2), z2 = exp(-c*z1), n_D = z1 + z2 - 1 + c*z1*z2",
+        "lsb_cavity_exact_reference": lsb_ref,
+        "sf_gamma_2.2_mean_nD": [round(m, 4) for m, _ in curves[families[0]]],
         "sf_gamma_2.8_mean_nD": [round(m, 4) for m, _ in curves[families[1]]],
+        "er_mean_nD": [round(m, 4) for m, _ in curves[families[2]]],
         "trials": trials,
-        "sf_gamma_2.2_mean_nD": [round(m, 4) for m, _ in curves["Scale-Free (γ=2.2, Heterogeneous)"]],
-        "er_mean_nD": [round(m, 4) for m, _ in curves["Erdős–Rényi (Random)"]],
     }
 
-    inf_path = ROOT / "results" / "holdout_paired_inference.json"
-    inference = (
-        json.loads(inf_path.read_text(encoding="utf-8"))
-        if inf_path.exists()
-        else compute_holdout_inference(ROOT / "results")
-    )
-    build_driver_scaling_figure(exp1_summary, inference, assets_dir / "driver_scaling_law.png")
-    return exp1_summary
 
-
-def run_topology_and_link_classification(assets_dir: Path) -> dict:
-    """Experiment 2: Reaction cascade structural controllability, PBH verification, and edge criticality."""
+def compute_topology_and_link_classification() -> dict:
+    """Stage 1 / Exp 2: Reaction cascade structural controllability, PBH verification, and edge criticality."""
     G = reaction_cascade_network(n=32, branch_factor=2.2, seed=42)
     sc_res = analyze_structural_controllability(G)
     edge_classes = classify_control_edges(G)
@@ -133,7 +147,7 @@ def run_topology_and_link_classification(assets_dir: Path) -> dict:
         "pbh_rank_shared": verify_pbh_input_placement(cycles, cycle_layout.shared_input_sites)[1],
     }
 
-    exp2_summary = {
+    return {
         "n_nodes": sc_res.n_nodes,
         "n_edges": sc_res.n_edges,
         "n_drivers": sc_res.n_drivers,
@@ -143,6 +157,7 @@ def run_topology_and_link_classification(assets_dir: Path) -> dict:
         "source_components": sc_res.source_components,
         "maximum_matching": sc_res.matching_pairs,
         "graph_seed": 42,
+        "branch_factor": 2.2,
         "pbh_realization": "seed 42, generic edge weights on graph support, dedicated inputs",
         "edge_classification_basis": "Matching membership and increase of minimum independent channel count",
         "edges_by_class": edge_classes,
@@ -153,12 +168,9 @@ def run_topology_and_link_classification(assets_dir: Path) -> dict:
         "edge_counts": {k: len(v) for k, v in edge_classes.items()},
     }
 
-    build_network_topology_figure(exp2_summary, assets_dir / "network_control_topology.png")
-    return exp2_summary
 
-
-def run_submodular_gramian_experiment(assets_dir: Path) -> dict:
-    """Compare actuator coverage, effort and endpoint error on a seeded linear cascade."""
+def compute_submodular_gramian_experiment() -> dict:
+    """Stage 1 / Exp 3: Compare actuator coverage, effort, and endpoint error on a seeded linear cascade."""
     G = reaction_cascade_network(n=30, branch_factor=2.3, seed=7)
     A = build_continuous_system_matrix(G, damping=1.15, coupling=0.38)
     budgets = [4, 6, 8, 10, 12, 15]
@@ -220,10 +232,14 @@ def run_submodular_gramian_experiment(assets_dir: Path) -> dict:
             for key in (
                 "input_energy",
                 "terminal_error",
+                "simulated_terminal_error",
                 "terminal_penalty",
                 "regularized_objective",
                 "reachability_rank",
                 "rank_tolerance",
+                "invertible_rank",
+                "invertible_tolerance",
+                "conditioning_ok",
                 "minimum_terminal_error",
                 "exact_target_reachable",
                 "exact_target_energy",
@@ -233,7 +249,7 @@ def run_submodular_gramian_experiment(assets_dir: Path) -> dict:
                 row[key] = trajectory[key]
             rows.append(row)
 
-    exp3_summary = {
+    return {
         "budgets": budgets,
         "protocol": {
             "nodes": len(A),
@@ -253,8 +269,11 @@ def run_submodular_gramian_experiment(assets_dir: Path) -> dict:
             "inputs": "Unbounded continuous inputs on selected coordinates",
             "energy": "Integral of squared input over [0,T]",
             "regularized_objective": "input_energy + terminal_error^2 / steering_ridge",
-            "exact_target_energy": "Minimum energy when target displacement lies in numerical reachable subspace; null otherwise",
-            "rank": "SVD of a square-root finite-horizon Gramian; absolute singular-value cutoff saved for each row",
+            "exact_target_energy": (
+                "Minimum energy when target displacement lies in numerically invertible reachable "
+                "subspace (sigma > sqrt(eps) * sigma_max); null otherwise"
+            ),
+            "rank": "SVD of a square-root finite-horizon Gramian; both rank and invertible cutoffs saved",
         },
         "system_matrix": A.tolist(),
         "initial_state": x0.tolist(),
@@ -264,18 +283,26 @@ def run_submodular_gramian_experiment(assets_dir: Path) -> dict:
         "runs": rows,
     }
 
-    build_actuator_submodular_figure(exp3_summary, assets_dir / "actuator_submodular_benchmark.png")
-    return exp3_summary
 
-
-def run_neural_pinning_experiment(assets_dir: Path) -> Tuple[dict, list]:
-    """Compare feedback on the same synthetic graph; replay frozen weights when archived."""
-    results_dir = assets_dir.parent / "results"
+def compute_neural_pinning_experiment(
+    results_dir: Path,
+    archived_results_dir: Path | None = None,
+    retrain: bool = False,
+) -> Tuple[dict, list, dict]:
+    """Stage 1 / Exp 4: Train or replay feedback models into `results_dir` without rendering figures."""
     results_dir.mkdir(parents=True, exist_ok=True)
-    root_results = ROOT / "results"
-    use_replay = (root_results / WEIGHTS).exists() and (root_results / RECORDS).exists()
-    eval_dir = root_results if use_replay else results_dir
-    record = evaluate_feedback(eval_dir, replay=use_replay)
+    use_replay = (
+        not retrain
+        and archived_results_dir is not None
+        and (archived_results_dir / WEIGHTS).exists()
+        and (archived_results_dir / RECORDS).exists()
+    )
+    if use_replay:
+        assert archived_results_dir is not None
+        shutil.copy2(archived_results_dir / WEIGHTS, results_dir / WEIGHTS)
+        shutil.copy2(archived_results_dir / RECORDS, results_dir / RECORDS)
+
+    record = evaluate_feedback(results_dir, replay=use_replay)
 
     splits = record["splits"]
     seen = splits["reference_in_training"][0]["scores"]
@@ -311,41 +338,32 @@ def run_neural_pinning_experiment(assets_dir: Path) -> Tuple[dict, list]:
                 )
             }
             negatives = [r["scores"][method]["minimum_coordinate"] for r in trials]
+            settled_cnt = sum(1 for r in trials if r["scores"][method]["settling_time"] is not None)
             values.update(
                 n=len(trials),
                 minimum_coordinate=min(negatives),
                 negative_trajectories=sum(v < -1e-6 for v in negatives),
+                settled_count=settled_cnt,
             )
             stats[split][method] = values
 
-    inf_path = root_results / "holdout_paired_inference.json"
-    inference = (
-        json.loads(inf_path.read_text(encoding="utf-8"))
-        if inf_path.exists()
-        else compute_holdout_inference(eval_dir)
-    )
-    build_neural_pinning_figure(
-        record,
-        inference,
-        eval_dir,
-        assets_dir / "neural_pinning_trajectories.png",
-    )
-
     primary = stats["original_10"]
-    history = record.get("reference_loss_history", {}).get("gnn", [])
-    if not history and (root_results / "benchmark_summary.json").exists():
-        prev_b = json.loads((root_results / "benchmark_summary.json").read_text(encoding="utf-8"))
-        e4_prev = prev_b["experiment_4_neural_pinning_control"]
-        t_init = e4_prev["training_initial_loss"]
-        t_final = e4_prev["training_final_loss"]
+    history = record.get("training_loss_history", {}).get("gnn", [])
+    if not history and archived_results_dir is not None and (archived_results_dir / "benchmark_summary.json").exists():
+        prev_b = json.loads((archived_results_dir / "benchmark_summary.json").read_text(encoding="utf-8"))
+        e4_prev = prev_b.get("experiment_4_neural_pinning_control", {})
+        t_init = e4_prev.get("training_initial_loss")
+        t_final = e4_prev.get("training_final_loss")
     else:
-        t_init = round(history[0], 4)
-        t_final = round(history[-1], 4)
+        t_init = round(history[0], 4) if history else None
+        t_final = round(min(history), 4) if history else None
 
-    return {
+    exp4_summary = {
         "n_nodes": 28,
         "budget_k": 8,
         "selected_pinned_nodes": record["protocol"]["pinned_nodes"],
+        "pbh_controllable_pinned": record["protocol"]["pbh_controllable_pinned"],
+        "pbh_rank_pinned": record["protocol"]["pbh_rank_pinned"],
         "training_initial_loss": t_init,
         "training_final_loss": t_final,
         "unseen_initial_states_eval": {
@@ -359,28 +377,40 @@ def run_neural_pinning_experiment(assets_dir: Path) -> Tuple[dict, list]:
         "trained_weights_file": WEIGHTS,
         "replay_command": "python -m scripts.neural_pinning_comparison --replay",
         "held_out_mean_metrics": stats,
+        "long_horizon_T20": record.get("long_horizon_T20", {}),
         "comparison": table,
-    }, table
+    }
+    return exp4_summary, table, record
 
 
-def run_all(output_dir: Path) -> None:
+def run_all(
+    output_dir: Path,
+    archived_results_dir: Path | None = None,
+    retrain: bool = False,
+) -> None:
+    """Execute acyclic 3-stage pipeline: compute JSON/CSV -> paired inference -> figures."""
     configure_mpl_style()
     assets_dir = output_dir / "assets"
     results_dir = output_dir / "results"
     assets_dir.mkdir(parents=True, exist_ok=True)
     results_dir.mkdir(parents=True, exist_ok=True)
 
-    print("[1/4] Comparing minimum input channels across finite graph samples...")
-    exp1 = run_scaling_law_experiment(assets_dir)
+    # --- Stage 1: Pure numerical computation of all 4 benchmarks ---
+    print("[Stage 1/3 · Exp 1] Computing minimum input channels vs exact LSB cavity theory...")
+    exp1 = compute_scaling_law_experiment()
 
-    print("[2/4] Checking cascade input wiring and matching-based edge classes...")
-    exp2 = run_topology_and_link_classification(assets_dir)
+    print("[Stage 1/3 · Exp 2] Computing cascade structural controllability and edge classes...")
+    exp2 = compute_topology_and_link_classification()
 
-    print("[3/4] Comparing actuator reachability, input energy and terminal error...")
-    exp3 = run_submodular_gramian_experiment(assets_dir)
+    print("[Stage 1/3 · Exp 3] Computing submodular actuator selection and Gramian steering...")
+    exp3 = compute_submodular_gramian_experiment()
 
-    print("[4/4] Evaluating Differentiable Graph Neural Pinning Controller...")
-    exp4, table_rows = run_neural_pinning_experiment(assets_dir)
+    print("[Stage 1/3 · Exp 4] Evaluating nonlinear pinning feedback policies...")
+    exp4, table_rows, holdouts_record = compute_neural_pinning_experiment(
+        results_dir,
+        archived_results_dir=archived_results_dir,
+        retrain=retrain,
+    )
 
     summary = {
         "experiment_1_scaling_law": exp1,
@@ -388,10 +418,10 @@ def run_all(output_dir: Path) -> None:
         "experiment_3_submodular_gramian": exp3,
         "experiment_4_neural_pinning_control": exp4,
     }
-
-    with open(results_dir / "benchmark_summary.json", "w", encoding="utf-8") as f:
-        json.dump(summary, f, indent=2, ensure_ascii=False, allow_nan=False)
-        f.write("\n")
+    (results_dir / "benchmark_summary.json").write_text(
+        json.dumps(summary, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
 
     with open(results_dir / "benchmark_table.csv", "w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(
@@ -410,22 +440,58 @@ def run_all(output_dir: Path) -> None:
         writer.writeheader()
         writer.writerows(table_rows)
 
-    if (ROOT / "results" / RECORDS).exists():
-        shutil.copyfile(ROOT / "results" / RECORDS, results_dir / RECORDS)
-        compute_holdout_inference(results_dir)
+    # --- Stage 2: Paired statistical inference on freshly computed JSON artifacts ---
+    print("[Stage 2/3] Computing paired bootstrap and exact Wilcoxon-Holm inference...")
+    inference = compute_holdout_inference(results_dir, write=True)
+
+    # --- Stage 3: Render all four 600-DPI figures from synchronized Stage 1 & 2 artifacts ---
+    print("[Stage 3/3] Rendering 600-DPI editorial figures...")
+    build_network_topology_figure(exp2, assets_dir / "network_control_topology.png")
+    build_driver_scaling_figure(exp1, inference, assets_dir / "driver_scaling_law.png")
+    build_actuator_submodular_figure(exp3, assets_dir / "actuator_submodular_benchmark.png", inference=inference)
+    build_neural_pinning_figure(
+        holdouts_record,
+        inference,
+        results_dir,
+        assets_dir / "neural_pinning_trajectories.png",
+    )
 
 
 def main() -> None:
-    with TemporaryDirectory(dir=ROOT) as temp:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--retrain",
+        action="store_true",
+        help="Train fresh Exp 4 policy weights instead of replaying archived weights.",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=None,
+        help="Optional target root directory (writes <output-dir>/results and <output-dir>/assets without touching repo).",
+    )
+    parser.add_argument(
+        "--tmp-dir",
+        type=Path,
+        default=None,
+        help="Optional parent directory for atomic temporary staging (defaults to system TEMP/TMP).",
+    )
+    args = parser.parse_args()
+
+    if args.output_dir is not None:
+        run_all(args.output_dir, archived_results_dir=None if args.retrain else (ROOT / "results"), retrain=args.retrain)
+        print(f"All benchmarks completed successfully. Results saved to {args.output_dir}.")
+        return
+
+    with TemporaryDirectory(dir=args.tmp_dir) as temp:
         output = Path(temp)
-        run_all(output)
+        run_all(output, archived_results_dir=None if args.retrain else (ROOT / "results"), retrain=args.retrain)
         for folder in ("assets", "results"):
             destination = ROOT / folder
             destination.mkdir(exist_ok=True)
             for result in (output / folder).iterdir():
-                if result.name in (RECORDS, WEIGHTS) and (destination / result.name).exists():
-                    continue
-                shutil.move(str(result), str(destination / result.name))
+                target = destination / result.name
+                shutil.copy2(result, target)
     print("All benchmarks completed successfully. Results saved to results/ and assets/.")
 
 

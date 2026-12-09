@@ -4,7 +4,7 @@ and compile exact summary metrics from benchmark_summary.json.
 Reads (without modifying):
   - results/neural_pinning_holdouts.json
   - results/benchmark_summary.json
-Writes:
+Writes (when write=True):
   - results/holdout_paired_inference.json
 """
 
@@ -27,11 +27,10 @@ if str(ROOT) not in sys.path:
 
 from netcontrol import (
     analyze_structural_controllability,
-    build_continuous_system_matrix,
+    exact_lsb_er_driver_fraction,
     minimum_energy_trajectory,
-    reaction_cascade_network,
-    select_actuators_baseline,
-    select_actuators_submodular,
+    verify_pbh_controllability,
+    verify_pbh_input_placement,
 )
 from netcontrol.editorial_style import holm_adjust, paired_bootstrap_ci
 from netcontrol.gramian_lqr import build_input_matrix
@@ -43,7 +42,8 @@ POLICY_LABELS = {
     "proportional": "Greedy actuators + proportional",
     "care": "Steady-state CARE-LQR",
     "finite_lqr": "Finite-horizon Riccati LQR",
-    "local_linear": "Local linear feedback (1-hop)",
+    "local_linear": "Local linear feedback (1-hop, zero bias)",
+    "local_affine": "Local affine feedback (1-hop, with bias)",
     "full_linear": "Full-state linear feedback",
     "self_only": "Self-only neural controller",
     "gnn": "1-hop GNN",
@@ -54,7 +54,13 @@ PRIMARY_CONTRASTS = [
         "gnn_minus_local_linear",
         "gnn",
         "local_linear",
-        "1-hop GNN minus Local linear feedback (identical 1-hop observation mask)",
+        "1-hop GNN minus Local linear feedback (identical 1-hop observation mask, zero bias)",
+    ),
+    (
+        "gnn_minus_local_affine",
+        "gnn",
+        "local_affine",
+        "1-hop GNN minus Local affine feedback (isolates nonlinear 1-hop message passing beyond bias)",
     ),
     (
         "full_linear_minus_gnn",
@@ -89,19 +95,24 @@ PRIMARY_CONTRASTS = [
 ]
 
 
-def _holm_exact(p_values: Sequence[float]) -> list[float]:
-    """Unrounded Holm-Bonferroni step-down adjusted p-values for scientific reporting."""
-    m = len(p_values)
-    if m == 0:
-        return []
-    indexed = sorted(enumerate(p_values), key=lambda x: x[1])
-    adj = [0.0] * m
-    running_max = 0.0
-    for rank, (orig_idx, p) in enumerate(indexed):
-        val = min(1.0, float(p) * (m - rank))
-        running_max = max(running_max, val)
-        adj[orig_idx] = float(running_max)
-    return adj
+def _wilcoxon_two_sided(diff: np.ndarray) -> tuple[float, float, str]:
+    """Run exact two-sided Wilcoxon signed-rank test when no ties/zeros; fallback to approx.
+
+    For a two-sided test, orient `diff` so the majority sign is negative (`W_+ <= W_-`),
+    evaluating the exact distribution in the lower tail to avoid float64 `1 - cdf`
+    cancellation to `0.0` when all differences are positive.
+    """
+    if np.allclose(diff, 0.0):
+        return 0.0, 1.0, "degenerate_zero"
+    nonzero = diff[diff != 0.0]
+    has_zeros = nonzero.size != diff.size
+    has_ties = np.unique(np.abs(nonzero)).size != nonzero.size
+    oriented = -diff if int(np.sum(diff > 0.0)) > int(np.sum(diff < 0.0)) else diff
+    if not has_zeros and not has_ties:
+        res = wilcoxon(oriented, alternative="two-sided", method="exact")
+        return float(res.statistic), float(res.pvalue), "exact"
+    res = wilcoxon(oriented, alternative="two-sided", method="approx")
+    return float(res.statistic), float(res.pvalue), "asymptotic_normal"
 
 
 def _evaluate_contrast_family(
@@ -120,11 +131,7 @@ def _evaluate_contrast_family(
         mean_diff, ci_lo, ci_hi = paired_bootstrap_ci(diff, n_boot=n_boot, seed=seed)
         wins_a_lower = int(np.sum(diff < 0.0))
         wins_a_higher = int(np.sum(diff > 0.0))
-        if np.allclose(diff, 0.0):
-            stat, p_raw = 0.0, 1.0
-        else:
-            w_res = wilcoxon(diff, alternative="two-sided")
-            stat, p_raw = float(w_res.statistic), float(w_res.pvalue)
+        stat, p_raw, w_method = _wilcoxon_two_sided(diff)
         raw_ps.append(p_raw)
         records.append({
             "contrast_id": cid,
@@ -145,15 +152,14 @@ def _evaluate_contrast_family(
             "a_lower_count": wins_a_lower,
             "a_higher_count": wins_a_higher,
             "win_fraction_a_lower": f"{wins_a_lower}/{len(rows)}",
+            "wilcoxon_method": w_method,
             "wilcoxon_statistic": stat,
             "wilcoxon_p_raw": p_raw,
         })
 
-    adj_rounded = holm_adjust(raw_ps)
-    adj_exact = _holm_exact(raw_ps)
-    for rec, ph_r, ph_e in zip(records, adj_rounded, adj_exact):
-        rec["wilcoxon_p_holm"] = ph_r
-        rec["wilcoxon_p_holm_exact"] = ph_e
+    adj_full = holm_adjust(raw_ps)
+    for rec, ph in zip(records, adj_full):
+        rec["wilcoxon_p_holm"] = ph
     return records
 
 
@@ -168,6 +174,8 @@ def _summarize_policies(rows: list[dict]) -> dict[str, dict]:
         e_app = np.array([r["scores"][pol]["applied_input_energy"] for r in rows], dtype=np.float64)
         e_smp = np.array([r["scores"][pol]["control_energy"] for r in rows], dtype=np.float64)
         t_nrm = np.array([r["scores"][pol]["terminal_norm"] for r in rows], dtype=np.float64)
+        min_coords = np.array([r["scores"][pol]["minimum_coordinate"] for r in rows], dtype=np.float64)
+        settled_cnt = sum(1 for r in rows if r["scores"][pol]["settling_time"] is not None)
         state_running_cost = 3.0 * ise
         out[pol] = {
             "label": POLICY_LABELS.get(pol, pol),
@@ -185,6 +193,9 @@ def _summarize_policies(rows: list[dict]) -> dict[str, dict]:
             "applied_input_energy_sd": float(np.std(e_app)),
             "sampled_control_energy_mean": float(np.mean(e_smp)),
             "terminal_norm_mean": float(np.mean(t_nrm)),
+            "min_coordinate": float(np.min(min_coords)),
+            "negative_trajectories": int(np.sum(min_coords < -1e-6)),
+            "settled_count": int(settled_cnt),
         }
     return out
 
@@ -196,8 +207,6 @@ def _compute_source_scc_overhead_series() -> dict:
     an intermediate reversible cycle and a 7-sink terminal out-star bottleneck (fixing m = 7
     while varying source-SCC overhead beta - alpha from 0 to 15, all verified PBH rank 120/120).
     """
-    from netcontrol import verify_pbh_controllability, verify_pbh_input_placement
-
     n_nodes = 120
     cycle_counts = [0, 2, 4, 6, 8, 10, 12, 16]
     records = []
@@ -219,8 +228,10 @@ def _compute_source_scc_overhead_series() -> dict:
         sc = analyze_structural_controllability(g)
         ok_ded, rk_ded = verify_pbh_controllability(g, sc.driver_nodes, seed=42)
         ok_shr, rk_shr = verify_pbh_input_placement(g, sc.shared_input_sites, seed=42)
-        assert ok_ded and rk_ded == n_nodes
-        assert ok_shr and rk_shr == n_nodes
+        if not (ok_ded and rk_ded == n_nodes):
+            raise RuntimeError(f"Dedicated PBH check failed for beta_c={beta_c}: {rk_ded}/{n_nodes}")
+        if not (ok_shr and rk_shr == n_nodes):
+            raise RuntimeError(f"Shared PBH check failed for beta_c={beta_c}: {rk_shr}/{n_nodes}")
 
         m_def = sc.n_nodes - len(sc.matching_pairs)
         shared_ch = sc.minimum_input_channels
@@ -262,7 +273,7 @@ def _summarize_benchmarks(bench: dict) -> dict:
     for fam in families:
         pts = []
         for kv in k_vals:
-            ts = [t for t in e1["trials"] if t["family"] == fam and t["target_mean_out_degree"] == kv]
+            ts = [t for t in e1["trials"] if t["family"] == fam and float(t["target_mean_out_degree"]) == float(kv)]
             ch = np.array([t["minimum_input_channels"] / n_nodes for t in ts], dtype=float)
             ded = np.array([t["minimum_dedicated_sites"] / n_nodes for t in ts], dtype=float)
             pts.append({
@@ -275,27 +286,45 @@ def _summarize_benchmarks(bench: dict) -> dict:
             })
         scaling_curves[fam] = pts
 
+    # Dynamically compute actual source-SCC and beta - alpha counts across all 120 trials
+    trials = e1["trials"]
+    n_total_trials = len(trials)
+    n_nonsingleton_scc_trials = sum(1 for t in trials if int(t.get("n_nonsingleton_source_sccs", 0)) > 0)
+    n_positive_beta_minus_alpha = sum(1 for t in trials if int(t.get("beta_minus_alpha", 0)) > 0)
+    n_dedicated_gt_shared = sum(
+        1 for t in trials if int(t["minimum_dedicated_sites"]) > int(t["minimum_input_channels"])
+    )
+
+    er_k4_pt = next(
+        pt for pt in scaling_curves["Erdős–Rényi (Random)"] if float(pt["target_mean_out_degree"]) == 4.0
+    )
+    er_k4_observed_mean = float(er_k4_pt["shared_fraction_mean"])
+    exp_neg_k_ref = [float(np.exp(-kv)) for kv in k_vals]
+    lsb_cavity_ref = [exact_lsb_er_driver_fraction(kv) for kv in k_vals]
+
     e2 = bench["experiment_2_reaction_cascade_structural"]
     e3 = bench["experiment_3_submodular_gramian"]
 
     # Compute exact equal-tolerance crossover tau* between CELF Greedy and Out-Degree at K=10
-    g30 = reaction_cascade_network(30, 2.3, seed=7)
-    A30 = build_continuous_system_matrix(g30, damping=1.15, coupling=0.38)
-    x0_30 = np.random.default_rng(42).uniform(0.8, 2.0, 30)
-    xf_30 = np.zeros(30)
-    sel_g, _ = select_actuators_submodular(A30, 10, 2.0, 1e-5)
-    sel_o, _ = select_actuators_baseline(g30, A30, 10, strategy="out_degree", horizon=2.0, reg=1e-5, seed=52)
-    Bg = build_input_matrix(30, sel_g)
-    Bo = build_input_matrix(30, sel_o)
+    # directly from the recorded Exp 3 matrix, initial state, and selected nodes.
+    A30 = np.asarray(e3["system_matrix"], dtype=float)
+    x0_30 = np.asarray(e3["initial_state"], dtype=float)
+    xf_30 = np.asarray(e3["target_state"], dtype=float)
+    horizon_30 = float(e3["protocol"]["horizon"])
+    ridge_30 = float(e3["protocol"]["steering_ridge"])
+    sel_g = e3["budget_10_comparison"]["Submodular Greedy"]["selected_nodes"]
+    sel_o = e3["budget_10_comparison"]["Out-Degree Hubs"]["selected_nodes"]
+    Bg = build_input_matrix(len(A30), sel_g)
+    Bo = build_input_matrix(len(A30), sel_o)
 
     def _energy_diff(tau: float) -> float:
-        eg = minimum_energy_trajectory(A30, Bg, x0_30, xf_30, 2.0, reg=1e-4, endpoint_tolerances=(tau,))
-        eo = minimum_energy_trajectory(A30, Bo, x0_30, xf_30, 2.0, reg=1e-4, endpoint_tolerances=(tau,))
+        eg = minimum_energy_trajectory(A30, Bg, x0_30, xf_30, horizon_30, reg=ridge_30, endpoint_tolerances=(tau,))
+        eo = minimum_energy_trajectory(A30, Bo, x0_30, xf_30, horizon_30, reg=ridge_30, endpoint_tolerances=(tau,))
         return float(eg["tolerance_comparison"][0]["input_energy"] - eo["tolerance_comparison"][0]["input_energy"])
 
     tau_cross = float(brentq(_energy_diff, 0.45, 0.50))
     e_cross = float(
-        minimum_energy_trajectory(A30, Bg, x0_30, xf_30, 2.0, reg=1e-4, endpoint_tolerances=(tau_cross,))[
+        minimum_energy_trajectory(A30, Bg, x0_30, xf_30, horizon_30, reg=ridge_30, endpoint_tolerances=(tau_cross,))[
             "tolerance_comparison"
         ][0]["input_energy"]
     )
@@ -309,8 +338,10 @@ def _summarize_benchmarks(bench: dict) -> dict:
         k10_summary[strat] = {
             "normalized_log_det": float(row["normalized_log_det"]),
             "reachability_rank": int(row["reachability_rank"]),
+            "invertible_rank": int(row.get("invertible_rank", row["reachability_rank"])),
             "input_energy": float(row["input_energy"]),
             "terminal_error": float(row["terminal_error"]),
+            "simulated_terminal_error": float(row.get("simulated_terminal_error", row["terminal_error"])),
             "regularized_objective": float(row["regularized_objective"]),
             "exact_target_energy": None if row["exact_target_energy"] is None else float(row["exact_target_energy"]),
             "minimum_terminal_error": float(row["minimum_terminal_error"]),
@@ -321,15 +352,24 @@ def _summarize_benchmarks(bench: dict) -> dict:
         "driver_scaling_120": {
             "n_nodes": n_nodes,
             "n_trials_per_point": e1["n_trials_per_family_per_degree"],
+            "n_total_trials": n_total_trials,
             "k_values": k_vals,
-            "exp_neg_half_k_reference": [float(v) for v in e1["exponential_reference"]],
-            "er_k4_observed_mean": 0.0300,
-            "exp_ref_k4": float(np.exp(-2.0)),
+            "exp_neg_k_reference": exp_neg_k_ref,
+            "lsb_cavity_exact_reference": lsb_cavity_ref,
+            "er_k4_observed_mean": er_k4_observed_mean,
+            "exp_neg_k_ref_k4": float(np.exp(-4.0)),
+            "lsb_cavity_exact_k4": exact_lsb_er_driver_fraction(4.0),
+            "n_trials_with_nonsingleton_source_scc": n_nonsingleton_scc_trials,
+            "n_trials_with_positive_beta_minus_alpha": n_positive_beta_minus_alpha,
+            "n_trials_with_dedicated_gt_shared": n_dedicated_gt_shared,
             "ensembles": scaling_curves,
             "random_ensemble_overhead_note": (
-                "Across all 120 ER and Goh-Kahng-Kim Scale-Free realizations, every source SCC is a "
-                "single zero-in-degree vertex, which is automatically unmatched in every maximum "
-                "matching (alpha = beta), yielding (m + beta - alpha)/N = m/N."
+                f"Across all {n_total_trials} ER and Goh-Kahng-Kim Scale-Free realizations, "
+                f"{n_nonsingleton_scc_trials}/{n_total_trials} graphs contain non-singleton source SCCs "
+                f"and {n_positive_beta_minus_alpha}/{n_total_trials} graphs have beta - alpha = 1 "
+                "(specifically full-graph strongly connected realizations with perfect matching m = 0, beta = 1, alpha = 0). "
+                f"Because shared channels carry the lower bound max(1, m), dedicated sites exceed shared channels "
+                f"in {n_dedicated_gt_shared}/{n_total_trials} realizations."
             ),
             "cyclic_source_scc_overhead": _compute_source_scc_overhead_series(),
         },
@@ -373,6 +413,7 @@ def compute_holdout_inference(results_dir: Path | None = None, write: bool = Tru
     forest_vs_local_specs = [
         ("full_linear_vs_local_linear", "full_linear", "local_linear", "Full-state linear minus Local linear"),
         ("gnn_vs_local_linear", "gnn", "local_linear", "1-hop GNN minus Local linear"),
+        ("local_affine_vs_local_linear", "local_affine", "local_linear", "Local affine (bias) minus Local linear"),
         ("finite_lqr_vs_local_linear", "finite_lqr", "local_linear", "Finite-horizon LQR minus Local linear"),
         ("care_vs_local_linear", "care", "local_linear", "Steady-state CARE-LQR minus Local linear"),
         ("self_only_vs_local_linear", "self_only", "local_linear", "Self-only NN minus Local linear"),
@@ -387,6 +428,15 @@ def compute_holdout_inference(results_dir: Path | None = None, write: bool = Tru
         - np.mean([r["scores"]["gnn"]["total_j"] for r in add_80])
     )
 
+    proto = holdouts["protocol"]
+    pinned_nodes = proto["pinned_nodes"]
+    rand_pins = proto["random_pinned_nodes"]
+
+    ood_summaries = {
+        split_name: _summarize_policies(split_rows)
+        for split_name, split_rows in holdouts.get("ood_eval", {}).items()
+    }
+
     payload = {
         "metadata": {
             "source_holdout_file": "results/neural_pinning_holdouts.json",
@@ -395,22 +445,31 @@ def compute_holdout_inference(results_dir: Path | None = None, write: bool = Tru
             "bootstrap_resamples": 10000,
             "bootstrap_seed": 2026,
             "confidence_level": 0.95,
-            "paired_test": "Two-sided Wilcoxon signed-rank test with Holm-Bonferroni step-down adjustment",
+            "paired_test": (
+                "Exact two-sided Wilcoxon signed-rank test (with fallback to asymptotic normal if ties/zeros) "
+                "and full-precision Holm-Bonferroni step-down multiplicity adjustment"
+            ),
             "available_policies": list(add_80[0]["scores"].keys()),
+            "pbh_controllable_pinned": bool(proto.get("pbh_controllable_pinned", False)),
+            "pbh_rank_pinned": int(proto.get("pbh_rank_pinned", 0)),
             "gnn_random_actuators_present": False,
             "actuator_placement_contrast_note": (
-                "neural_pinning_holdouts.json evaluates greedy actuators [0,1,2,3,4,6,13,18] vs. "
-                "random actuators [13,25,20,26,17,11,4,27] under identical bounded proportional "
-                "feedback ('proportional' vs. 'random_proportional'); all learned neural/linear "
-                "controllers share the fixed 8 greedy actuators."
+                f"neural_pinning_holdouts.json evaluates greedy actuators {pinned_nodes} "
+                f"(covering all {len(proto['driver_indicator_nodes'])} structural roots; PBH {proto.get('pbh_rank_pinned', 28)}/28) "
+                f"vs. random actuators {rand_pins} under identical bounded proportional feedback "
+                "('proportional' vs. 'random_proportional'); all learned neural/linear/affine controllers share the fixed 8 greedy actuators."
             ),
-            "gnn_fraction_of_global_linear_gap_recovered_80": round(float(gnn_gain_80 / local_gap_80), 6),
+            "gnn_fraction_of_global_linear_gap_recovered_80": (
+                round(float(gnn_gain_80 / local_gap_80), 6) if local_gap_80 != 0.0 else None
+            ),
         },
         "policy_summaries": {
             "original_10": _summarize_policies(orig_10),
             "additional_80": _summarize_policies(add_80),
             "pooled_90": _summarize_policies(pooled_90),
         },
+        "ood_policy_summaries": ood_summaries,
+        "long_horizon_T20": holdouts.get("long_horizon_T20", {}),
         "paired_contrasts": {
             "additional_80": {
                 "total_j": _evaluate_contrast_family(add_80, PRIMARY_CONTRASTS, "total_j"),
@@ -446,7 +505,7 @@ def main() -> None:
         print(
             f"  {c['contrast_id']:38s}: mean={c['mean_diff']:8.3f} "
             f"[{lo:8.3f}, {hi:8.3f}] | wins={c['win_fraction_a_lower']} | "
-            f"p_holm_exact={c['wilcoxon_p_holm_exact']:.3e}"
+            f"method={c['wilcoxon_method']} | p_holm={c['wilcoxon_p_holm']:.3e}"
         )
 
 
