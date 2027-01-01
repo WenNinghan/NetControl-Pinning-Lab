@@ -102,7 +102,7 @@ def _wilcoxon_two_sided(diff: np.ndarray) -> tuple[float, float, str]:
     evaluating the exact distribution in the lower tail to avoid float64 `1 - cdf`
     cancellation to `0.0` when all differences are positive.
     """
-    if np.allclose(diff, 0.0):
+    if np.all(diff == 0.0):
         return 0.0, 1.0, "degenerate_zero"
     nonzero = diff[diff != 0.0]
     has_zeros = nonzero.size != diff.size

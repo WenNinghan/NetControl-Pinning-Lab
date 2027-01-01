@@ -6,9 +6,11 @@ import re
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pytest
+from scipy.stats import wilcoxon
 
-from scripts.compute_holdout_inference import compute_holdout_inference
+from scripts.compute_holdout_inference import _wilcoxon_two_sided, compute_holdout_inference
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -89,3 +91,38 @@ def test_readme_has_zero_math_leaks():
     # Remove valid GitHub $`...`$ inline math spans
     without_valid = re.sub(r"\$`[^`\n]+`\$", "", stripped)
     assert "$" not in without_valid, f"Stray '$' found in README.md: {without_valid}"
+
+
+def test_wilcoxon_two_sided_is_scale_invariant_for_tiny_differences():
+    diff = np.array([1.0, -2.0, 3.0, 4.0, 5.0, 6.0])
+    expected = wilcoxon(diff, alternative="two-sided", method="exact")
+    ref_stat, ref_p, ref_method = _wilcoxon_two_sided(diff)
+    assert ref_method == "exact"
+    assert ref_stat == pytest.approx(float(expected.statistic))
+    assert ref_p == pytest.approx(float(expected.pvalue))
+
+    for scale in (1e-6, 1e-8, 1e-9, 1e-12):
+        stat, p_value, method = _wilcoxon_two_sided(diff * scale)
+        assert p_value == pytest.approx(ref_p)
+        assert stat == pytest.approx(ref_stat)
+        assert method == "exact"
+
+
+def test_wilcoxon_two_sided_distinguishes_exact_zeros_from_tiny_nonzeros():
+    unit_stat, unit_p, _ = _wilcoxon_two_sided(np.arange(1, 11, dtype=float))
+    stat, p_value, method = _wilcoxon_two_sided(np.arange(1, 11, dtype=float) * 1e-9)
+    assert p_value == pytest.approx(unit_p)
+    assert p_value == pytest.approx(2.0 / 2**10)
+    assert stat == pytest.approx(unit_stat)
+    assert method == "exact"
+
+    # Only exact all-zero input is degenerate.
+    assert _wilcoxon_two_sided(np.zeros(5)) == (0.0, 1.0, "degenerate_zero")
+
+    # Exact zeros mixed with tiny non-zero entries behave like their scaled version.
+    mixed = np.array([0.0, 1.0, -2.0, 3.0, -4.0])
+    ref_stat, ref_p, ref_method = _wilcoxon_two_sided(mixed)
+    tiny_stat, tiny_p, tiny_method = _wilcoxon_two_sided(mixed * 1e-9)
+    assert tiny_method == ref_method == "asymptotic_normal"
+    assert tiny_stat == pytest.approx(ref_stat)
+    assert tiny_p == pytest.approx(ref_p)
